@@ -11,7 +11,7 @@ from part.models import Part
 from stock.models import StockItem, StockItemTracking
 from stock.status_codes import StockHistoryCode
 
-from .models import Invoice, InvoiceLineItem, Payment, SaleTypeMovement
+from .models import Invoice, InvoiceLineItem, Payment, PartSaleUnit, SaleTypeMovement
 
 User = get_user_model()
 
@@ -161,6 +161,42 @@ class InvoiceLineItemTest(TestCase):
         line = InvoiceLineItem(invoice=invoice, sale_type_movement=movement)
         with self.assertRaises(ValidationError):
             line.full_clean()
+
+
+class PartSaleUnitTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('unit-tester', password='pw')
+        self.part = Part.objects.create(name='Test Pen', description='Test', active=True, units='pcs')
+
+    def test_create_sale_unit(self):
+        unit = PartSaleUnit.objects.create(
+            part=self.part, name='packet', conversion_factor=Decimal('6'), created_by=self.user,
+        )
+        self.assertEqual(unit.conversion_factor, Decimal('6'))
+        self.assertFalse(unit.is_default)
+
+    def test_clean_rejects_zero_conversion_factor(self):
+        unit = PartSaleUnit(
+            part=self.part, name='packet', conversion_factor=Decimal('0'), created_by=self.user,
+        )
+        with self.assertRaises(ValidationError):
+            unit.clean()
+
+    def test_clean_rejects_negative_conversion_factor(self):
+        unit = PartSaleUnit(
+            part=self.part, name='packet', conversion_factor=Decimal('-6'), created_by=self.user,
+        )
+        with self.assertRaises(ValidationError):
+            unit.clean()
+
+    def test_unique_together_part_and_name(self):
+        PartSaleUnit.objects.create(
+            part=self.part, name='packet', conversion_factor=Decimal('6'), created_by=self.user,
+        )
+        with self.assertRaises(Exception):
+            PartSaleUnit.objects.create(
+                part=self.part, name='packet', conversion_factor=Decimal('12'), created_by=self.user,
+            )
 
 
 class PaymentTest(TestCase):

@@ -10,7 +10,7 @@ from company.models import Company
 from part.models import Part
 from stock.models import StockItem
 
-from .models import Invoice, SaleTypeMovement
+from .models import Invoice, PartSaleUnit, SaleTypeMovement
 
 User = get_user_model()
 
@@ -127,6 +127,44 @@ class RecordSaleApiTest(APITestCase):
             format='json',
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_sale_unit_converts_quantity_and_price_to_base_units(self):
+        unit = PartSaleUnit.objects.create(
+            part=self.part, name='packet', conversion_factor=Decimal('6'), created_by=self.user,
+        )
+        response = self.client.post(
+            self.url,
+            {
+                'stock_item_id': self.stock_item.pk,
+                'sale_type': 'b2c_cash',
+                'quantity': '2',
+                'unit_value': '30.00',
+                'sale_unit_id': unit.pk,
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.stock_item.refresh_from_db()
+        self.assertEqual(self.stock_item.quantity, 8)  # 10 - (2 * 6)
+        movement = SaleTypeMovement.objects.get(id=response.data['id'])
+        self.assertEqual(movement.quantity, Decimal('12'))
+        self.assertEqual(movement.unit_value, Decimal('5.00'))  # 30.00 / 6
+        self.assertEqual(movement.total_value, Decimal('60.00'))
+
+    def test_invalid_sale_unit_id_rejected(self):
+        response = self.client.post(
+            self.url,
+            {
+                'stock_item_id': self.stock_item.pk,
+                'sale_type': 'b2c_cash',
+                'quantity': '1',
+                'sale_unit_id': 999999,
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.stock_item.refresh_from_db()
+        self.assertEqual(self.stock_item.quantity, 10)
 
 
 class RecordB2BSaleApiTest(APITestCase):
@@ -272,6 +310,85 @@ class RecordB2BSaleApiTest(APITestCase):
         )
         invoice = Invoice.objects.get(id=response.data['invoice_id'])
         self.assertEqual(invoice.due_date, timezone.localdate() + timedelta(days=30))
+
+    def test_sale_unit_converts_each_line_independently(self):
+        unit = PartSaleUnit.objects.create(
+            part=self.part, name='box', conversion_factor=Decimal('10'), created_by=self.user,
+        )
+        response = self.client.post(
+            self.url,
+            {
+                'items': [
+                    {
+                        'stock_item_id': self.stock_item.pk,
+                        'quantity': '2',
+                        'unit_value': '1000.00',
+                        'sale_unit_id': unit.pk,
+                    },
+                ],
+                'customer_id': self.customer.pk,
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.stock_item.refresh_from_db()
+        self.assertEqual(self.stock_item.quantity, 30)  # 50 - (2 * 10)
+
+        invoice = Invoice.objects.get(id=response.data['invoice_id'])
+        line = invoice.lines.first()
+        self.assertEqual(line.quantity, Decimal('20'))
+        self.assertEqual(line.unit_price, Decimal('100.00'))  # 1000.00 / 10
+        self.assertEqual(line.line_total, Decimal('2000.00'))
+
+
+class PartSaleUnitApiTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('unit-api-tester', password='pw', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.part = Part.objects.create(name='Test Pen', description='Test', active=True, units='pcs')
+        self.list_url = reverse('plugin:stationerysales:sale-unit-list')
+
+    def test_create_and_list_filtered_by_part(self):
+        other_part = Part.objects.create(name='Other Part', description='Test', active=True)
+
+        response = self.client.post(
+            self.list_url,
+            {'part_id': self.part.pk, 'name': 'packet', 'conversion_factor': '6'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+
+        PartSaleUnit.objects.create(
+            part=other_part, name='dozen', conversion_factor=Decimal('12'), created_by=self.user,
+        )
+
+        response = self.client.get(self.list_url, {'part_id': self.part.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['name'], 'packet')
+
+    def test_non_positive_conversion_factor_rejected(self):
+        response = self.client.post(
+            self.list_url,
+            {'part_id': self.part.pk, 'name': 'packet', 'conversion_factor': '0'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_patch_and_delete(self):
+        unit = PartSaleUnit.objects.create(
+            part=self.part, name='packet', conversion_factor=Decimal('6'), created_by=self.user,
+        )
+        detail_url = reverse('plugin:stationerysales:sale-unit-detail', args=[unit.pk])
+
+        response = self.client.patch(detail_url, {'conversion_factor': '12'}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        unit.refresh_from_db()
+        self.assertEqual(unit.conversion_factor, Decimal('12'))
+
+        response = self.client.delete(detail_url)
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(PartSaleUnit.objects.filter(pk=unit.pk).exists())
 
 
 class InvoicePaymentsApiTest(APITestCase):

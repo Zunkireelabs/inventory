@@ -10,6 +10,7 @@ type StockItemOption = {
   label: string;
   quantity: number;
   partName: string;
+  partId: number | null;
 };
 
 /**
@@ -26,7 +27,8 @@ export function ProductPicker({
   onChange: (
     stockItemId: number | null,
     stockQuantity: number | null,
-    partName: string | null
+    partName: string | null,
+    partId: number | null
   ) => void;
 }>) {
   const [search, setSearch] = useState('');
@@ -50,7 +52,8 @@ export function ProductPicker({
           value: String(item.pk),
           label: `${partName} — ${item.quantity} in stock`,
           quantity: item.quantity,
-          partName
+          partName,
+          partId: item.part_detail?.pk ?? item.part ?? null
         };
       }) as StockItemOption[];
     },
@@ -76,7 +79,8 @@ export function ProductPicker({
         onChange(
           val ? Number(val) : null,
           selected?.quantity ?? null,
-          selected?.partName ?? null
+          selected?.partName ?? null,
+          selected?.partId ?? null
         );
       }}
       nothingFoundMessage={

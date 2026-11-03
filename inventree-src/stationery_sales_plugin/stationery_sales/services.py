@@ -7,7 +7,7 @@ that callers can extend the same transaction to cover invoice creation.
 
 from stock.status_codes import StockHistoryCode
 
-from .models import SaleTypeMovement
+from .models import PartSaleUnit, SaleTypeMovement
 
 # Sale types that decrease stock (StockItem.take_stock)
 OUTBOUND_TYPES = {
@@ -25,6 +25,35 @@ TRACKING_CODE_BY_SALE_TYPE = {
     SaleTypeMovement.SaleType.RESTOCK: StockHistoryCode.STOCK_ADD,
     SaleTypeMovement.SaleType.CORRECTION: StockHistoryCode.STOCK_COUNT,
 }
+
+
+class InvalidSaleUnitError(Exception):
+    """Raised when a sale_unit_id doesn't resolve to a PartSaleUnit for the
+    stock item's part.
+    """
+
+
+def resolve_sale_quantity(*, stock_item, quantity, unit_value, sale_unit_id):
+    """Convert a cashier-entered (quantity, unit_value) pair into base units
+    (Part.units), using the PartSaleUnit the cashier picked.
+
+    quantity is in the chosen sale unit (e.g. "2 packets"); unit_value is
+    the price per that sale unit (e.g. price per packet). Returns
+    (quantity, unit_value) already in base units when sale_unit_id is set,
+    so the stock-sufficiency check and record_sale_movement() downstream
+    never need to know a sale unit was involved. Omitting sale_unit_id is a
+    no-op — quantity/unit_value are returned unchanged, exactly today's
+    base-unit-only behaviour.
+    """
+    if not sale_unit_id:
+        return quantity, unit_value
+
+    try:
+        sale_unit = PartSaleUnit.objects.get(pk=sale_unit_id, part=stock_item.part)
+    except (PartSaleUnit.DoesNotExist, ValueError, TypeError):
+        raise InvalidSaleUnitError('Invalid sale_unit_id for this part')
+
+    return quantity * sale_unit.conversion_factor, unit_value / sale_unit.conversion_factor
 
 
 class SaleRecordingError(Exception):

@@ -31,6 +31,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { api } from '../../App';
 import { CustomerPicker } from './CustomerPicker';
+import { PartSaleUnitPicker } from './PartSaleUnitPicker';
 import { formatMoney } from './format';
 import { ProductPicker, StockAvailabilityHint } from './ProductPicker';
 import { TransactionStatusBadge } from './TransactionStatusBadge';
@@ -75,6 +76,8 @@ type LineItem = {
   stockItemId: number | null;
   stockQty: number | null;
   partName: string | null;
+  partId: number | null;
+  saleUnitId: number | null;
   quantity: number | '';
   unitValue: number | '';
 };
@@ -85,6 +88,8 @@ function newLine(): LineItem {
     stockItemId: null,
     stockQty: null,
     partName: null,
+    partId: null,
+    saleUnitId: null,
     quantity: '',
     unitValue: ''
   };
@@ -167,7 +172,8 @@ export default function RecordSaleButton({
           items: lines.map((l) => ({
             stock_item_id: l.stockItemId,
             quantity: l.quantity,
-            unit_value: l.unitValue || 0
+            unit_value: l.unitValue || 0,
+            sale_unit_id: l.saleUnitId
           })),
           customer_id: form.customerId,
           due_date: form.dueDate || undefined,
@@ -183,6 +189,7 @@ export default function RecordSaleButton({
           sale_type: saleType,
           quantity: l.quantity,
           unit_value: l.unitValue || 0,
+          sale_unit_id: l.saleUnitId,
           notes: form.notes
         });
         summaries.push({
@@ -361,9 +368,20 @@ export default function RecordSaleButton({
                   )}
                   <ProductPicker
                     value={line.stockItemId}
-                    onChange={(stockItemId, stockQty, partName) =>
-                      updateLine(line.key, { stockItemId, stockQty, partName })
+                    onChange={(stockItemId, stockQty, partName, partId) =>
+                      updateLine(line.key, {
+                        stockItemId,
+                        stockQty,
+                        partName,
+                        partId,
+                        saleUnitId: null
+                      })
                     }
+                  />
+                  <PartSaleUnitPicker
+                    partId={line.partId}
+                    value={line.saleUnitId}
+                    onChange={(saleUnitId) => updateLine(line.key, { saleUnitId })}
                   />
                   <StockAvailabilityHint quantity={line.stockQty} />
                   <SimpleGrid cols={{ base: 1, xs: 2 }}>

@@ -5,6 +5,7 @@ managing B2B receivables (invoices/payments).
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
@@ -16,8 +17,14 @@ from rest_framework.views import APIView
 from company.models import Company
 from stock.models import StockItem
 
-from .models import Invoice, InvoiceLineItem, Payment, SaleTypeMovement
-from .services import OUTBOUND_TYPES, SaleRecordingError, record_sale_movement
+from .models import Invoice, InvoiceLineItem, Payment, PartSaleUnit, SaleTypeMovement
+from .services import (
+    OUTBOUND_TYPES,
+    InvalidSaleUnitError,
+    SaleRecordingError,
+    record_sale_movement,
+    resolve_sale_quantity,
+)
 
 
 def _parse_date_range(params):
@@ -89,6 +96,16 @@ class RecordSaleView(APIView):
             unit_value = Decimal(str(data.get('unit_value', 0)))
         except InvalidOperation:
             return Response({'detail': 'Invalid unit_value'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            quantity, unit_value = resolve_sale_quantity(
+                stock_item=stock_item,
+                quantity=quantity,
+                unit_value=unit_value,
+                sale_unit_id=data.get('sale_unit_id'),
+            )
+        except InvalidSaleUnitError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         if sale_type == SaleTypeMovement.SaleType.GIFT and unit_value <= 0:
             return Response(
@@ -172,6 +189,16 @@ def _parse_line_items(raw_items):
             return None, Response(
                 {'detail': 'Invalid unit_value'}, status=status.HTTP_400_BAD_REQUEST
             )
+
+        try:
+            quantity, unit_value = resolve_sale_quantity(
+                stock_item=stock_item,
+                quantity=quantity,
+                unit_value=unit_value,
+                sale_unit_id=raw.get('sale_unit_id'),
+            )
+        except InvalidSaleUnitError as exc:
+            return None, Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         if stock_item.quantity < quantity:
             return None, Response(
@@ -265,6 +292,139 @@ class RecordB2BSaleView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class PartSaleUnitListView(APIView):
+    """GET: list sale units, optionally filtered by part_id (used to
+    populate the New Sale form's unit dropdown for a chosen product).
+    POST body: part_id, name, conversion_factor, is_default (optional,
+    default False).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        units = PartSaleUnit.objects.select_related('part').all()
+
+        part_id = request.query_params.get('part_id')
+        if part_id:
+            try:
+                units = units.filter(part_id=int(part_id))
+            except ValueError:
+                return Response({'detail': 'Invalid part_id'}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response([
+            {
+                'id': u.id,
+                'part_id': u.part_id,
+                'name': u.name,
+                'conversion_factor': str(u.conversion_factor),
+                'is_default': u.is_default,
+            }
+            for u in units
+        ])
+
+    def post(self, request):
+        data = request.data
+
+        try:
+            from part.models import Part
+
+            part = Part.objects.get(pk=data.get('part_id'))
+        except (Part.DoesNotExist, ValueError, TypeError):
+            return Response(
+                {'detail': 'part_id is required and must reference an existing part'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        name = (data.get('name') or '').strip()
+        if not name:
+            return Response({'detail': 'name is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            conversion_factor = Decimal(str(data.get('conversion_factor')))
+            if conversion_factor <= 0:
+                raise InvalidOperation
+        except (InvalidOperation, TypeError):
+            return Response(
+                {'detail': 'conversion_factor must be a positive number'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        unit = PartSaleUnit(
+            part=part,
+            name=name,
+            conversion_factor=conversion_factor,
+            is_default=bool(data.get('is_default', False)),
+            created_by=request.user,
+        )
+        try:
+            unit.full_clean()
+        except ValidationError as exc:
+            return Response({'detail': exc.message_dict}, status=status.HTTP_400_BAD_REQUEST)
+        unit.save()
+
+        return Response({'id': unit.id}, status=status.HTTP_201_CREATED)
+
+
+class PartSaleUnitDetailView(APIView):
+    """PATCH body: any of name, conversion_factor, is_default.
+    DELETE: remove the sale unit.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk):
+        try:
+            unit = PartSaleUnit.objects.get(pk=pk)
+        except PartSaleUnit.DoesNotExist:
+            return Response({'detail': 'Sale unit not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        data = request.data
+
+        if 'name' in data:
+            name = (data.get('name') or '').strip()
+            if not name:
+                return Response({'detail': 'name must not be blank'}, status=status.HTTP_400_BAD_REQUEST)
+            unit.name = name
+
+        if 'conversion_factor' in data:
+            try:
+                conversion_factor = Decimal(str(data.get('conversion_factor')))
+                if conversion_factor <= 0:
+                    raise InvalidOperation
+            except (InvalidOperation, TypeError):
+                return Response(
+                    {'detail': 'conversion_factor must be a positive number'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            unit.conversion_factor = conversion_factor
+
+        if 'is_default' in data:
+            unit.is_default = bool(data.get('is_default'))
+
+        try:
+            unit.full_clean()
+        except ValidationError as exc:
+            return Response({'detail': exc.message_dict}, status=status.HTTP_400_BAD_REQUEST)
+        unit.save()
+
+        return Response({
+            'id': unit.id,
+            'part_id': unit.part_id,
+            'name': unit.name,
+            'conversion_factor': str(unit.conversion_factor),
+            'is_default': unit.is_default,
+        })
+
+    def delete(self, request, pk):
+        try:
+            unit = PartSaleUnit.objects.get(pk=pk)
+        except PartSaleUnit.DoesNotExist:
+            return Response({'detail': 'Sale unit not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        unit.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class InvoicePaymentsView(APIView):

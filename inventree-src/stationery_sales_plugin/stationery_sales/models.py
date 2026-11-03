@@ -56,6 +56,36 @@ class SaleTypeMovement(models.Model):
         return f'{self.get_sale_type_display()} — {self.part} x{self.quantity}'
 
 
+class PartSaleUnit(models.Model):
+    """An alternate unit a Part can be sold in (e.g. 'packet' = 6 of the
+    Part's base unit). conversion_factor is always expressed relative to
+    Part.units — the single source of truth both this model and
+    SupplierPart.pack_quantity_native (purchase side) scale against. A Part
+    with no PartSaleUnit rows sells in base units exactly as before this
+    model existed.
+    """
+
+    part = models.ForeignKey('part.Part', on_delete=models.CASCADE, related_name='sale_units')
+    name = models.CharField(max_length=50)
+    conversion_factor = models.DecimalField(max_digits=15, decimal_places=5)
+    is_default = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['part', 'name']
+        unique_together = ('part', 'name')
+
+    def clean(self):
+        if self.conversion_factor <= 0:
+            raise ValidationError({'conversion_factor': 'Must be greater than zero'})
+
+    def __str__(self):
+        return f'{self.part.name}: 1 {self.name} = {self.conversion_factor} {self.part.units or "unit"}'
+
+
 class Invoice(InvenTree.models.ReferenceIndexingMixin, models.Model):
     """A B2B receivable invoice. Reference numbering reuses InvenTree's
     ReferenceIndexingMixin algorithm (same as SalesOrder), but sources its

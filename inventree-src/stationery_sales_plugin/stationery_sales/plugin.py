@@ -69,6 +69,18 @@ class StationerySalesPlugin(ScheduleMixin, SettingsMixin, AppMixin, UrlsMixin, I
             return RecordB2BSaleView.as_view()(request, *args, **kwargs)
 
         @csrf_exempt
+        def part_sale_unit_list_view(request, *args, **kwargs):
+            from stationery_sales.api import PartSaleUnitListView
+
+            return PartSaleUnitListView.as_view()(request, *args, **kwargs)
+
+        @csrf_exempt
+        def part_sale_unit_detail_view(request, *args, **kwargs):
+            from stationery_sales.api import PartSaleUnitDetailView
+
+            return PartSaleUnitDetailView.as_view()(request, *args, **kwargs)
+
+        @csrf_exempt
         def invoice_list_view(request, *args, **kwargs):
             from stationery_sales.api import InvoiceListView
 
@@ -119,6 +131,8 @@ class StationerySalesPlugin(ScheduleMixin, SettingsMixin, AppMixin, UrlsMixin, I
         return [
             path('record-sale/', record_sale_view, name='record-sale'),
             path('record-b2b-sale/', record_b2b_sale_view, name='record-b2b-sale'),
+            path('sale-units/', part_sale_unit_list_view, name='sale-unit-list'),
+            path('sale-units/<int:pk>/', part_sale_unit_detail_view, name='sale-unit-detail'),
             path('invoices/', invoice_list_view, name='invoice-list'),
             path('invoices/<int:pk>/', invoice_detail_view, name='invoice-detail'),
             path('invoices/<int:pk>/payments/', invoice_payments_view, name='invoice-payments'),
