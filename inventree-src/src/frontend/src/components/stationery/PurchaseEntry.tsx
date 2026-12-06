@@ -4,6 +4,7 @@ import {
   Alert,
   Anchor,
   Button,
+  Flex,
   Group,
   Modal,
   NumberInput,
@@ -71,7 +72,9 @@ function newLine(): Line {
   };
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+// local calendar date as YYYY-MM-DD (toISOString would shift it by the UTC offset)
+const localIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function asList(data: any): any[] {
   if (Array.isArray(data)) return data;
@@ -476,15 +479,26 @@ export default function PurchaseEntry() {
       pieces: qty * factor,
       costPiece: cost === null ? null : cost / factor,
       lineTotal: cost === null ? 0 : qty * cost,
+      // profit on cost, the way the owner's price sheet works
       margin:
-        price !== null && price > 0 && cost !== null
-          ? ((price - cost) / price) * 100
+        price !== null && cost !== null && cost > 0
+          ? ((price - cost) / cost) * 100
           : null,
       below: price !== null && price > 0 && cost !== null && price < cost
     };
   };
 
   const derived = lines.map(derive);
+
+  // index of an earlier line with the same product and unit (soft warning)
+  const dupOf = (i: number): number | null => {
+    const l = lines[i];
+    if (!l.partId) return null;
+    const j = lines.findIndex(
+      (o, idx) => idx < i && o.partId === l.partId && o.unit === l.unit
+    );
+    return j === -1 ? null : j;
+  };
   const totalPieces = derived.reduce((s, d) => s + d.pieces, 0);
   const totalCost = derived.reduce((s, d) => s + d.lineTotal, 0);
 
@@ -517,7 +531,7 @@ export default function PurchaseEntry() {
     setSaving(true);
     try {
       await api.post(PURCHASES_URL, {
-        date: date ? date.toISOString().slice(0, 10) : todayIso(),
+        date: localIso(date ?? new Date()),
         location_id: Number(locationId),
         supplier_id: supplierId ? Number(supplierId) : null,
         bill_number: billNumber,
@@ -592,6 +606,7 @@ export default function PurchaseEntry() {
             label={t`Date`}
             valueFormat='YYYY-MM-DD'
             value={date}
+            maxDate={new Date()}
             onChange={(v) => setDate(v ? new Date(v) : null)}
           />
           <Select
@@ -652,10 +667,16 @@ export default function PurchaseEntry() {
             return (
               <Paper key={l.key} withBorder p='sm'>
                 <Stack gap='xs'>
-                  <Group justify='space-between' align='flex-start' wrap='nowrap'>
+                  <Flex
+                    direction={{ base: 'column-reverse', sm: 'row' }}
+                    align={{ base: 'flex-end', sm: 'flex-start' }}
+                    gap='xs'
+                    w='100%'
+                  >
                     <SimpleGrid
                       cols={{ base: 1, sm: 2, lg: 5 }}
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 0 }}
+                      w='100%'
                     >
                       <PartSelect
                         line={l}
@@ -746,7 +767,7 @@ export default function PurchaseEntry() {
                       variant='subtle'
                       color='gray'
                       aria-label={t`Remove line`}
-                      mt={26}
+                      mt={{ base: 0, sm: 26 }}
                       disabled={lines.length === 1}
                       onClick={() =>
                         setLines((ls) =>
@@ -756,7 +777,7 @@ export default function PurchaseEntry() {
                     >
                       <IconX size={18} />
                     </ActionIcon>
-                  </Group>
+                  </Flex>
 
                   {l.partId && d.info && (
                     <Paper
@@ -803,15 +824,20 @@ export default function PurchaseEntry() {
                             fw={600}
                             c={d.below ? 'red' : 'green'}
                           >
-                            {t`Margin`} {d.margin.toFixed(1)}%
+                            {t`Profit on cost`} {d.margin.toFixed(1)}%
                             {d.below && ` (${t`selling below cost`})`}
                           </Text>
                         )}
                         {d.edited && d.price !== null && (
                           <Text size='xs' fw={600} c='orange'>
-                            {t`Product price will be updated`}:{' '}
-                            {d.current === null ? '-' : formatMoney(d.current)} →{' '}
-                            {formatMoney(d.price)} ({unitName})
+                            {d.current === null
+                              ? t`Price will be set: ${String(formatMoney(d.price))} (${unitName})`
+                              : t`Product price will be updated: ${String(formatMoney(d.current))} → ${String(formatMoney(d.price))} (${unitName})`}
+                          </Text>
+                        )}
+                        {dupOf(i) !== null && (
+                          <Text size='xs' fw={600} c='yellow.8'>
+                            {t`Already on line ${String((dupOf(i) ?? 0) + 1)}`}
                           </Text>
                         )}
                       </Group>

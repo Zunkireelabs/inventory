@@ -185,6 +185,8 @@ def create_purchase(*, user, data):
             purchase_date = date.fromisoformat(str(raw_date)[:10])
         except ValueError:
             raise PurchaseValidationError('date must be YYYY-MM-DD')
+        if purchase_date > timezone.localdate():
+            raise PurchaseValidationError('date cannot be in the future')
     else:
         purchase_date = timezone.localdate()
 

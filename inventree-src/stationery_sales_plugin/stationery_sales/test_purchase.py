@@ -200,6 +200,22 @@ class PurchaseApiTest(APITestCase):
         self.assertEqual(self.box.price, Decimal('3000'))  # line 1 price write rolled back
         self.assertFalse(PartSellPriceBreak.objects.filter(part=other).exists())
 
+    def test_future_date_rejected_past_date_accepted(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+        response = self.post([self.line()], date=tomorrow)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('future', response.data['detail'])
+        self.nothing_saved()
+
+        past = (timezone.localdate() - timedelta(days=10)).isoformat()
+        response = self.post([self.line()], date=past)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(Purchase.objects.get().date.isoformat(), past)
+
     def test_too_large_numbers_rejected(self):
         response = self.post([self.line(cost_per_unit='1' + '0' * 20)])
         self.assertEqual(response.status_code, 400)
