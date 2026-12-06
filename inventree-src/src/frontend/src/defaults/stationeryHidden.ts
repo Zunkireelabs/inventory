@@ -21,9 +21,9 @@ export const STATIONERY_VISIBLE_PANELS: Record<string, string[]> = {
   location: ['details', 'sublocations', 'stock-items', 'transfer-orders'],
   // Stock item page
   stockitem: ['details', 'tracking'],
-  // Purchasing index. The first visible panel is the one the page opens on
-  // (when New Purchase exists, add it first in the page's panel list).
-  purchasing: ['suppliers'],
+  // Purchasing index. The first visible panel is the one the page opens on:
+  // New Purchase is first in the page's panel list.
+  purchasing: ['new-purchase', 'purchase-history', 'suppliers'],
   // Sales index
   sales: ['customers']
 };

@@ -7,8 +7,10 @@ import {
   IconBuildingWarehouse,
   IconCalendar,
   IconListDetails,
+  IconHistory,
   IconPackageExport,
   IconShoppingCart,
+  IconShoppingCartPlus,
   IconTable
 } from '@tabler/icons-react';
 import { useCallback, useMemo } from 'react';
@@ -22,6 +24,8 @@ import OrderCalendar from '../../components/calendar/OrderCalendar';
 import OrderCalendarToolTip from '../../components/calendar/OrderCalendarToolTip';
 import PermissionDenied from '../../components/errors/PermissionDenied';
 import { PageDetail } from '../../components/nav/PageDetail';
+import PurchaseHistory from '../../components/stationery/PurchaseHistory';
+import PurchaseEntry from '../../components/stationery/PurchaseEntry';
 import { PanelGroup } from '../../components/panels/PanelGroup';
 import SegmentedControlPanel from '../../components/panels/SegmentedControlPanel';
 import { useUserState } from '../../states/UserState';
@@ -91,6 +95,18 @@ export default function PurchasingIndex() {
 
   const panels = useMemo(() => {
     return filterPanels('purchasing', [
+      {
+        name: 'new-purchase',
+        label: t`New Purchase`,
+        icon: <IconShoppingCartPlus />,
+        content: <PurchaseEntry />
+      },
+      {
+        name: 'purchase-history',
+        label: t`Purchase History`,
+        icon: <IconHistory />,
+        content: <PurchaseHistory />
+      },
       SegmentedControlPanel({
         name: 'purchaseorders',
         label: t`Purchase Orders`,
