@@ -10,6 +10,7 @@ type SaleUnitOption = {
   label: string;
   conversionFactor: number;
   isDefault: boolean;
+  price: number | null;
 };
 
 /**
@@ -25,7 +26,13 @@ export function PartSaleUnitPicker({
 }: Readonly<{
   partId: number | null;
   value: number | null;
-  onChange: (saleUnitId: number | null) => void;
+  // price is the unit's configured selling price (null if none); callers use
+  // it to prefill Unit Value, which the cashier can still change.
+  onChange: (
+    saleUnitId: number | null,
+    price: number | null,
+    conversionFactor: number
+  ) => void;
 }>) {
   const query = useQuery({
     queryKey: ['stationery-sale-unit-picker', partId],
@@ -37,7 +44,8 @@ export function PartSaleUnitPicker({
         value: String(u.id),
         label: u.name,
         conversionFactor: Number(u.conversion_factor),
-        isDefault: u.is_default
+        isDefault: u.is_default,
+        price: u.price === null || u.price === undefined ? null : Number(u.price)
       })) as SaleUnitOption[];
     },
     enabled: !!partId
@@ -49,12 +57,16 @@ export function PartSaleUnitPicker({
   // has one configured — the cashier can still override it.
   useEffect(() => {
     if (!partId) {
-      onChange(null);
+      onChange(null, null, 1);
       return;
     }
     const defaultOption = options.find((o) => o.isDefault);
     if (defaultOption && value === null) {
-      onChange(Number(defaultOption.value));
+      onChange(
+        Number(defaultOption.value),
+        defaultOption.price,
+        defaultOption.conversionFactor
+      );
     }
     // Only re-run when the product (and therefore its unit list) changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,9 +79,21 @@ export function PartSaleUnitPicker({
       label={t`Unit`}
       placeholder={t`Base unit`}
       clearable
-      data={options.map((o) => ({ value: o.value, label: o.label }))}
+      data={options.map((o) => ({
+        value: o.value,
+        label:
+          o.price === null
+            ? `${o.label} (${o.conversionFactor})`
+            : `${o.label} (${o.conversionFactor}) — ${o.price}`
+      }))}
       value={value ? String(value) : null}
-      onChange={(val) => onChange(val ? Number(val) : null)}
+      onChange={(val) =>
+        onChange(
+          val ? Number(val) : null,
+          val ? (options.find((o) => o.value === val)?.price ?? null) : null,
+          val ? (options.find((o) => o.value === val)?.conversionFactor ?? 1) : 1
+        )
+      }
     />
   );
 }

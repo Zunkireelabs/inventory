@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro';
 import { IconBuildingStore, IconCopy, IconPackages } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useGlobalSettingsState } from '../states/SettingsStates';
+import { filterPartFormFields } from '../defaults/stationeryHidden';
 import { TagsField } from './CommonFields';
 
 /**
@@ -208,7 +209,7 @@ export function usePartFields({
       delete fields['starred'];
     }
 
-    return fields;
+    return filterPartFormFields(fields, create) as ApiFormFieldSet;
   }, [
     partId,
     virtual,

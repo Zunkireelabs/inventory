@@ -78,6 +78,11 @@ type LineItem = {
   partName: string | null;
   partId: number | null;
   saleUnitId: number | null;
+  // Unit's configured price (what Unit Value was prefilled with), and how many
+  // base units one chosen unit holds; cost is per base unit.
+  listPrice: number | null;
+  unitFactor: number;
+  costPerBaseUnit: number | null;
   quantity: number | '';
   unitValue: number | '';
 };
@@ -90,6 +95,9 @@ function newLine(): LineItem {
     partName: null,
     partId: null,
     saleUnitId: null,
+    listPrice: null,
+    unitFactor: 1,
+    costPerBaseUnit: null,
     quantity: '',
     unitValue: ''
   };
@@ -368,20 +376,41 @@ export default function RecordSaleButton({
                   )}
                   <ProductPicker
                     value={line.stockItemId}
-                    onChange={(stockItemId, stockQty, partName, partId) =>
+                    onChange={(
+                      stockItemId,
+                      stockQty,
+                      partName,
+                      partId,
+                      costPerBaseUnit
+                    ) =>
                       updateLine(line.key, {
                         stockItemId,
                         stockQty,
                         partName,
                         partId,
-                        saleUnitId: null
+                        costPerBaseUnit,
+                        saleUnitId: null,
+                        listPrice: null,
+                        unitFactor: 1
                       })
                     }
                   />
                   <PartSaleUnitPicker
                     partId={line.partId}
                     value={line.saleUnitId}
-                    onChange={(saleUnitId) => updateLine(line.key, { saleUnitId })}
+                    onChange={(saleUnitId, price, unitFactor) =>
+                      updateLine(
+                        line.key,
+                        price === null
+                          ? { saleUnitId, listPrice: null, unitFactor }
+                          : {
+                              saleUnitId,
+                              listPrice: price,
+                              unitFactor,
+                              unitValue: price
+                            }
+                      )
+                    }
                   />
                   <StockAvailabilityHint quantity={line.stockQty} />
                   <SimpleGrid cols={{ base: 1, xs: 2 }}>
@@ -402,6 +431,22 @@ export default function RecordSaleButton({
                       description={isGift ? t`Required for gifts` : undefined}
                     />
                   </SimpleGrid>
+                  {line.listPrice !== null &&
+                    typeof line.unitValue === 'number' &&
+                    line.unitValue !== line.listPrice && (
+                      <Text size='xs' c='orange'>
+                        {t`Price changed from ${line.listPrice}`}
+                      </Text>
+                    )}
+                  {!isGift &&
+                    line.costPerBaseUnit !== null &&
+                    typeof line.unitValue === 'number' &&
+                    line.unitValue > 0 &&
+                    line.unitValue < line.costPerBaseUnit * line.unitFactor && (
+                      <Text size='xs' c='red'>
+                        {t`Below cost: this unit costs ${line.costPerBaseUnit * line.unitFactor}`}
+                      </Text>
+                    )}
                   {index < lines.length - 1 && <Divider variant='dashed' />}
                 </Stack>
               ))}

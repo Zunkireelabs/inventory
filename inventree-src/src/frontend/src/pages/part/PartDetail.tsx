@@ -99,6 +99,8 @@ import { ReturnOrderTable } from '../../tables/sales/ReturnOrderTable';
 import { StockItemTable } from '../../tables/stock/StockItemTable';
 import { TransferOrderTable } from '../../tables/stock/TransferOrderTable';
 import PartAllocationPanel from './PartAllocationPanel';
+import { filterPanels } from '../../defaults/stationeryHidden';
+import { ProductUnitsTable } from '../../components/stationery/ProductUnitsTable';
 import { PartDetailsPanel } from './PartDetailsPanel';
 import PartPricingPanel from './PartPricingPanel';
 import PartStockHistoryDetail from './PartStockHistoryDetail';
@@ -285,18 +287,21 @@ export default function PartDetail() {
 
   // Part data panels (recalculate when part data changes)
   const partPanels: PanelType[] = useMemo(() => {
-    return [
+    const allPanels: PanelType[] = [
       {
         name: 'details',
         label: t`Part Details`,
         icon: <IconInfoCircle />,
         content: (
-          <PartDetailsPanel
-            instance={part}
-            allowImageEdit
-            refreshInstance={refreshInstance}
-            additionalContent={revisionSelector}
-          />
+          <>
+            <PartDetailsPanel
+              instance={part}
+              allowImageEdit
+              refreshInstance={refreshInstance}
+              additionalContent={revisionSelector}
+            />
+            <ProductUnitsTable part={part} />
+          </>
         )
       },
       {
@@ -519,6 +524,9 @@ export default function PartDetail() {
         note_count: instanceInfo.note_count
       })
     ];
+
+    // Stationery: only the panels listed in defaults/stationeryHidden.ts show.
+    return filterPanels('part', allPanels);
   }, [
     id,
     part,

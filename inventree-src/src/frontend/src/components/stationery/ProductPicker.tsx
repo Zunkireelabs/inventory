@@ -11,6 +11,7 @@ type StockItemOption = {
   quantity: number;
   partName: string;
   partId: number | null;
+  costPerBaseUnit: number | null;
 };
 
 /**
@@ -28,7 +29,8 @@ export function ProductPicker({
     stockItemId: number | null,
     stockQuantity: number | null,
     partName: string | null,
-    partId: number | null
+    partId: number | null,
+    costPerBaseUnit: number | null
   ) => void;
 }>) {
   const [search, setSearch] = useState('');
@@ -53,7 +55,11 @@ export function ProductPicker({
           label: `${partName} — ${item.quantity} in stock`,
           quantity: item.quantity,
           partName,
-          partId: item.part_detail?.pk ?? item.part ?? null
+          partId: item.part_detail?.pk ?? item.part ?? null,
+          costPerBaseUnit:
+            item.purchase_price === null || item.purchase_price === undefined
+              ? null
+              : Number(item.purchase_price)
         };
       }) as StockItemOption[];
     },
@@ -80,7 +86,8 @@ export function ProductPicker({
           val ? Number(val) : null,
           selected?.quantity ?? null,
           selected?.partName ?? null,
-          selected?.partId ?? null
+          selected?.partId ?? null,
+          selected?.costPerBaseUnit ?? null
         );
       }}
       nothingFoundMessage={
