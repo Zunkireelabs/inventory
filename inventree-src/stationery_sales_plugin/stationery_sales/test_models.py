@@ -189,6 +189,17 @@ class PartSaleUnitTest(TestCase):
         with self.assertRaises(ValidationError):
             unit.clean()
 
+    def test_price_optional_and_must_not_be_negative(self):
+        unit = PartSaleUnit.objects.create(
+            part=self.part, name='packet', conversion_factor=Decimal('6'), created_by=self.user,
+        )
+        self.assertIsNone(unit.price)
+        unit.price = Decimal('-1')
+        with self.assertRaises(ValidationError):
+            unit.clean()
+        unit.price = Decimal('0')
+        unit.clean()
+
     def test_unique_together_part_and_name(self):
         PartSaleUnit.objects.create(
             part=self.part, name='packet', conversion_factor=Decimal('6'), created_by=self.user,

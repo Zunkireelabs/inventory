@@ -151,6 +151,26 @@ class RecordSaleApiTest(APITestCase):
         self.assertEqual(movement.unit_value, Decimal('5.00'))  # 30.00 / 6
         self.assertEqual(movement.total_value, Decimal('60.00'))
 
+    def test_unit_price_is_only_a_default_cashier_value_wins(self):
+        unit = PartSaleUnit.objects.create(
+            part=self.part, name='packet', conversion_factor=Decimal('6'),
+            price=Decimal('99.00'), created_by=self.user,
+        )
+        response = self.client.post(
+            self.url,
+            {
+                'stock_item_id': self.stock_item.pk,
+                'sale_type': 'b2c_cash',
+                'quantity': '1',
+                'unit_value': '30.00',
+                'sale_unit_id': unit.pk,
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        movement = SaleTypeMovement.objects.get(id=response.data['id'])
+        self.assertEqual(movement.unit_value, Decimal('5.00'))  # 30.00 / 6, not 99 / 6
+
     def test_invalid_sale_unit_id_rejected(self):
         response = self.client.post(
             self.url,
@@ -389,6 +409,43 @@ class PartSaleUnitApiTest(APITestCase):
         response = self.client.delete(detail_url)
         self.assertEqual(response.status_code, 204)
         self.assertFalse(PartSaleUnit.objects.filter(pk=unit.pk).exists())
+
+    def test_price_roundtrip_and_clear(self):
+        response = self.client.post(
+            self.list_url,
+            {'part_id': self.part.pk, 'name': 'box', 'conversion_factor': '12', 'price': '55.50'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+
+        listed = self.client.get(self.list_url, {'part_id': self.part.pk}).data
+        self.assertEqual(Decimal(listed[0]['price']), Decimal('55.5'))
+
+        detail_url = reverse('plugin:stationerysales:sale-unit-detail', args=[response.data['id']])
+        response = self.client.patch(detail_url, {'price': '60'}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Decimal(response.data['price']), Decimal('60'))
+
+        response = self.client.patch(detail_url, {'price': None}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(response.data['price'])
+
+    def test_price_optional_and_validated(self):
+        response = self.client.post(
+            self.list_url,
+            {'part_id': self.part.pk, 'name': 'packet', 'conversion_factor': '6'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertIsNone(self.client.get(self.list_url).data[0]['price'])
+
+        for bad in ('-1', 'abc', 'NaN'):
+            response = self.client.post(
+                self.list_url,
+                {'part_id': self.part.pk, 'name': 'bad', 'conversion_factor': '2', 'price': bad},
+                format='json',
+            )
+            self.assertEqual(response.status_code, 400, bad)
 
 
 class InvoicePaymentsApiTest(APITestCase):

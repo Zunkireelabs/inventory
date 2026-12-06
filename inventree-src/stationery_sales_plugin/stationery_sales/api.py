@@ -294,11 +294,35 @@ class RecordB2BSaleView(APIView):
         )
 
 
+def _serialize_sale_unit(u):
+    return {
+        'id': u.id,
+        'part_id': u.part_id,
+        'name': u.name,
+        'conversion_factor': str(u.conversion_factor),
+        'is_default': u.is_default,
+        'price': str(u.price) if u.price is not None else None,
+    }
+
+
+def _parse_unit_price(raw):
+    """Return (price, error). Blank/None means 'no price set'."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None, None
+    try:
+        price = Decimal(str(raw))
+        if not price.is_finite() or price < 0:
+            raise InvalidOperation
+    except (InvalidOperation, TypeError):
+        return None, 'price must be a non-negative number'
+    return price, None
+
+
 class PartSaleUnitListView(APIView):
     """GET: list sale units, optionally filtered by part_id (used to
     populate the New Sale form's unit dropdown for a chosen product).
-    POST body: part_id, name, conversion_factor, is_default (optional,
-    default False).
+    POST body: part_id, name, conversion_factor, price (optional, selling
+    price of one unit), is_default (optional, default False).
     """
 
     permission_classes = [IsAuthenticated]
@@ -313,16 +337,7 @@ class PartSaleUnitListView(APIView):
             except ValueError:
                 return Response({'detail': 'Invalid part_id'}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response([
-            {
-                'id': u.id,
-                'part_id': u.part_id,
-                'name': u.name,
-                'conversion_factor': str(u.conversion_factor),
-                'is_default': u.is_default,
-            }
-            for u in units
-        ])
+        return Response([_serialize_sale_unit(u) for u in units])
 
     def post(self, request):
         data = request.data
@@ -351,10 +366,15 @@ class PartSaleUnitListView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        price, price_error = _parse_unit_price(data.get('price'))
+        if price_error:
+            return Response({'detail': price_error}, status=status.HTTP_400_BAD_REQUEST)
+
         unit = PartSaleUnit(
             part=part,
             name=name,
             conversion_factor=conversion_factor,
+            price=price,
             is_default=bool(data.get('is_default', False)),
             created_by=request.user,
         )
@@ -368,7 +388,7 @@ class PartSaleUnitListView(APIView):
 
 
 class PartSaleUnitDetailView(APIView):
-    """PATCH body: any of name, conversion_factor, is_default.
+    """PATCH body: any of name, conversion_factor, price (null clears), is_default.
     DELETE: remove the sale unit.
     """
 
@@ -400,6 +420,12 @@ class PartSaleUnitDetailView(APIView):
                 )
             unit.conversion_factor = conversion_factor
 
+        if 'price' in data:
+            price, price_error = _parse_unit_price(data.get('price'))
+            if price_error:
+                return Response({'detail': price_error}, status=status.HTTP_400_BAD_REQUEST)
+            unit.price = price
+
         if 'is_default' in data:
             unit.is_default = bool(data.get('is_default'))
 
@@ -409,13 +435,7 @@ class PartSaleUnitDetailView(APIView):
             return Response({'detail': exc.message_dict}, status=status.HTTP_400_BAD_REQUEST)
         unit.save()
 
-        return Response({
-            'id': unit.id,
-            'part_id': unit.part_id,
-            'name': unit.name,
-            'conversion_factor': str(unit.conversion_factor),
-            'is_default': unit.is_default,
-        })
+        return Response(_serialize_sale_unit(unit))
 
     def delete(self, request, pk):
         try:

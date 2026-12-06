@@ -8,7 +8,7 @@ from .models import PartSaleUnit
 
 
 class PartSaleUnitAdmin(admin.ModelAdmin):
-    list_display = ('part', 'name', 'conversion_factor', 'is_default')
+    list_display = ('part', 'name', 'conversion_factor', 'price', 'is_default')
     list_filter = ('is_default',)
     search_fields = ('part__name', 'name')
     raw_id_fields = ('part',)

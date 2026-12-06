@@ -69,6 +69,9 @@ class PartSaleUnit(models.Model):
     name = models.CharField(max_length=50)
     conversion_factor = models.DecimalField(max_digits=15, decimal_places=5)
     is_default = models.BooleanField(default=False)
+    # Selling price of ONE of this unit (e.g. price of a whole packet). Only a
+    # suggested default for New Sale: the cashier can still override it per line.
+    price = models.DecimalField(max_digits=15, decimal_places=5, null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+'
     )
@@ -81,6 +84,8 @@ class PartSaleUnit(models.Model):
     def clean(self):
         if self.conversion_factor <= 0:
             raise ValidationError({'conversion_factor': 'Must be greater than zero'})
+        if self.price is not None and self.price < 0:
+            raise ValidationError({'price': 'Must not be negative'})
 
     def __str__(self):
         return f'{self.part.name}: 1 {self.name} = {self.conversion_factor} {self.part.units or "unit"}'
