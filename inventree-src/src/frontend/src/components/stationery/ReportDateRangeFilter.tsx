@@ -42,6 +42,9 @@ export function formatDateParam(value: DateValue): string | undefined {
   if (!value) {
     return undefined;
   }
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toISOString().slice(0, 10);
+  if (typeof value === 'string') {
+    return value.slice(0, 10);
+  }
+  // a Date: use its local calendar day (toISOString would shift it by the UTC offset)
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 }

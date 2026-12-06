@@ -41,8 +41,11 @@ const TYPE_LABEL: Record<string, string> = {
   b2c_online: t`Online`
 };
 
+// The shop's calendar day (local), the same day the server now groups sales
+// by (INVENTREE_TIMEZONE). toISOString() would give the UTC day instead.
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 export default function StationeryDashboard() {
