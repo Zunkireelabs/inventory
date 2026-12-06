@@ -80,9 +80,16 @@ export function CompanyTable({
       {
         accessor: 'website',
         sortable: false
+      },
+      {
+        // Stationery: supplier list only (optional field, may be empty)
+        accessor: 'tax_id',
+        title: t`VAT / PAN no.`,
+        sortable: false,
+        hidden: !params?.is_supplier
       }
     ];
-  }, []);
+  }, [params?.is_supplier]);
 
   const newCompany = useCreateApiFormModal({
     url: ApiEndpoints.company_list,

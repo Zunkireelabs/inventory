@@ -378,6 +378,11 @@ msgstr "Price changed from {0}"
 msgid "Below cost: this unit costs {0}"
 msgstr "Below cost: this unit costs {0}"
 
+#: src/components/stationery/PurchaseEntry.tsx:396
+#: src/tables/company/CompanyTable.tsx:87
+msgid "VAT / PAN no."
+msgstr "VAT / PAN no."
+
 #~ msgid "An error occurred while rendering this component. Refer to the console for more information."
 #~ msgstr "An error occurred while rendering this component. Refer to the console for more information."
 

@@ -316,6 +316,7 @@ function AddSupplierModal({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [taxId, setTaxId] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -323,6 +324,7 @@ function AddSupplierModal({
       setName('');
       setPhone('');
       setAddress('');
+      setTaxId('');
     }
   }, [opened]);
 
@@ -341,7 +343,9 @@ function AddSupplierModal({
         phone: phone.trim(),
         is_supplier: true,
         is_customer: false,
-        active: true
+        active: true,
+        // optional: nothing is sent when blank
+        ...(taxId.trim() ? { tax_id: taxId.trim() } : {})
       });
       if (address.trim()) {
         await api.post('/api/company/address/', {
@@ -388,6 +392,13 @@ function AddSupplierModal({
             onChange={(e) => setAddress(e.currentTarget.value)}
           />
         </SimpleGrid>
+        <TextInput
+          label={t`VAT / PAN no.`}
+          description={t`optional`}
+          maxLength={50}
+          value={taxId}
+          onChange={(e) => setTaxId(e.currentTarget.value)}
+        />
         <Group justify='flex-end'>
           <Button variant='default' onClick={onClose}>
             {t`Cancel`}
