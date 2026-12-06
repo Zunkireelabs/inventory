@@ -12,6 +12,7 @@ import {
   TextInput,
   Title
 } from '@mantine/core';
+import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { IconCheck, IconEdit, IconTrash, IconX } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -184,8 +185,7 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
     }
   };
 
-  const remove = async (unit: Unit) => {
-    if (!window.confirm(t`Delete unit "${unit.name}"?`)) return;
+  const doRemove = async (unit: Unit) => {
     try {
       await api.delete(`${UNITS_URL}${unit.id}/`);
       queryClient.invalidateQueries({ queryKey });
@@ -196,6 +196,19 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
       notifications.show({ color: 'red', message: t`Could not delete unit` });
     }
   };
+
+  const remove = (unit: Unit) =>
+    modals.openConfirmModal({
+      title: t`Delete unit`,
+      children: (
+        <Text size='sm'>
+          {t`Delete the unit "${unit.name}"? Past sales are not changed.`}
+        </Text>
+      ),
+      labels: { confirm: t`Delete`, cancel: t`Cancel` },
+      confirmProps: { color: 'red' },
+      onConfirm: () => doRemove(unit)
+    });
 
   const renderEditor = (key: string | number) => (
     <Table.Tr key={key}>
@@ -256,7 +269,7 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
   );
 
   return (
-    <Paper withBorder p='md' mt='md'>
+    <Paper withBorder p='md' mb='md'>
       <Stack gap='xs'>
         <Title order={5}>{t`Selling units`}</Title>
         <Alert variant='light' p='xs'>
@@ -271,7 +284,8 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
             description={t`Packs are priced as pieces x this price (you can edit each pack price).`}
             min={0}
             decimalScale={2}
-            w={300}
+            w='100%'
+            maw={300}
             value={basePrice}
             onChange={(v) => setBasePrice(v === '' ? '' : Number(v))}
           />
@@ -288,13 +302,13 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
             {t`Save price`}
           </Button>
         </Group>
-        <Table.ScrollContainer minWidth={420}>
-        <Table withTableBorder verticalSpacing='xs'>
+        <Table.ScrollContainer minWidth={230}>
+        <Table withTableBorder verticalSpacing='xs' horizontalSpacing='xs'>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>{t`Unit name`}</Table.Th>
+              <Table.Th>{t`Unit`}</Table.Th>
               <Table.Th>{t`Pieces in one`}</Table.Th>
-              <Table.Th>{t`Selling price`}</Table.Th>
+              <Table.Th>{t`Price`}</Table.Th>
               <Table.Th />
             </Table.Tr>
           </Table.Thead>

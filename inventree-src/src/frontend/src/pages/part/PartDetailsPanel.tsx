@@ -15,6 +15,7 @@ import {
 import { DetailsImage } from '../../components/details/DetailsImage';
 import { ItemDetailsGrid } from '../../components/details/ItemDetails';
 import { useParameterDetailsGrid } from '../../components/details/ParameterDetailsGrid';
+import { filterPartDetailFields } from '../../defaults/stationeryHidden';
 import { formatPriceRange } from '../../defaults/formatters';
 import { useInstance } from '../../hooks/UseInstance';
 
@@ -332,9 +333,9 @@ export function PartDetailsPanel({
   return (
     <ItemDetailsGrid
       tables={[
-        { fields: tr, item: data },
-        { fields: bl, item: data },
-        { fields: br, item: data },
+        { fields: filterPartDetailFields(tr), item: data },
+        { fields: filterPartDetailFields(bl), item: data },
+        { fields: filterPartDetailFields(br), item: data },
         parametersTable
       ]}
     >
@@ -359,7 +360,7 @@ export function PartDetailsPanel({
             pk={instance.pk}
           />
           <Grid.Col span={{ base: 12, sm: 8 }}>
-            <DetailsTable fields={tl} item={data} />
+            <DetailsTable fields={filterPartDetailFields(tl)} item={data} />
           </Grid.Col>
         </Grid>
         <TagsList tags={instance.tags} />

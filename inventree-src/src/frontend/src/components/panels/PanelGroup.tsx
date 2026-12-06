@@ -218,7 +218,10 @@ function BasePanelGroup({
 
   const { panel } = useParams();
 
-  const [expanded, setExpanded] = useState<boolean>(true);
+  // Stationery: start collapsed (icons only) on phones so the content has room.
+  const [expanded, setExpanded] = useState<boolean>(
+    () => !window.matchMedia('(max-width: 48em)').matches
+  );
 
   // Hook to load plugins for this panel
   const _pluginId = useMemo(() => {

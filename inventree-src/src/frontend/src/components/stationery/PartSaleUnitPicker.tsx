@@ -31,7 +31,8 @@ export function PartSaleUnitPicker({
   onChange: (
     saleUnitId: number | null,
     price: number | null,
-    conversionFactor: number
+    conversionFactor: number,
+    unitName: string | null
   ) => void;
 }>) {
   const query = useQuery({
@@ -57,7 +58,7 @@ export function PartSaleUnitPicker({
   // has one configured — the cashier can still override it.
   useEffect(() => {
     if (!partId) {
-      onChange(null, null, 1);
+      onChange(null, null, 1, null);
       return;
     }
     const defaultOption = options.find((o) => o.isDefault);
@@ -65,7 +66,8 @@ export function PartSaleUnitPicker({
       onChange(
         Number(defaultOption.value),
         defaultOption.price,
-        defaultOption.conversionFactor
+        defaultOption.conversionFactor,
+        defaultOption.label
       );
     }
     // Only re-run when the product (and therefore its unit list) changes.
@@ -91,7 +93,8 @@ export function PartSaleUnitPicker({
         onChange(
           val ? Number(val) : null,
           val ? (options.find((o) => o.value === val)?.price ?? null) : null,
-          val ? (options.find((o) => o.value === val)?.conversionFactor ?? 1) : 1
+          val ? (options.find((o) => o.value === val)?.conversionFactor ?? 1) : 1,
+          val ? (options.find((o) => o.value === val)?.label ?? null) : null
         )
       }
     />

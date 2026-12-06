@@ -82,6 +82,8 @@ type LineItem = {
   // base units one chosen unit holds; cost is per base unit.
   listPrice: number | null;
   unitFactor: number;
+  unitName: string | null;
+  baseUnit: string;
   costPerBaseUnit: number | null;
   quantity: number | '';
   unitValue: number | '';
@@ -97,6 +99,8 @@ function newLine(): LineItem {
     saleUnitId: null,
     listPrice: null,
     unitFactor: 1,
+    unitName: null,
+    baseUnit: 'pcs',
     costPerBaseUnit: null,
     quantity: '',
     unitValue: ''
@@ -381,7 +385,8 @@ export default function RecordSaleButton({
                       stockQty,
                       partName,
                       partId,
-                      costPerBaseUnit
+                      costPerBaseUnit,
+                      baseUnit
                     ) =>
                       updateLine(line.key, {
                         stockItemId,
@@ -389,30 +394,39 @@ export default function RecordSaleButton({
                         partName,
                         partId,
                         costPerBaseUnit,
+                        baseUnit,
                         saleUnitId: null,
                         listPrice: null,
-                        unitFactor: 1
+                        unitFactor: 1,
+                        unitName: null
                       })
                     }
                   />
                   <PartSaleUnitPicker
                     partId={line.partId}
                     value={line.saleUnitId}
-                    onChange={(saleUnitId, price, unitFactor) =>
+                    onChange={(saleUnitId, price, unitFactor, unitName) =>
                       updateLine(
                         line.key,
                         price === null
-                          ? { saleUnitId, listPrice: null, unitFactor }
+                          ? { saleUnitId, listPrice: null, unitFactor, unitName }
                           : {
                               saleUnitId,
                               listPrice: price,
                               unitFactor,
+                              unitName,
                               unitValue: price
                             }
                       )
                     }
                   />
-                  <StockAvailabilityHint quantity={line.stockQty} />
+                  <StockAvailabilityHint
+                    quantity={line.stockQty}
+                    baseUnit={line.baseUnit}
+                    unitName={line.unitName}
+                    unitFactor={line.unitFactor}
+                    requested={line.quantity}
+                  />
                   <SimpleGrid cols={{ base: 1, xs: 2 }}>
                     <NumberInput
                       label={t`Quantity`}

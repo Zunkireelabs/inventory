@@ -12,6 +12,7 @@ type StockItemOption = {
   partName: string;
   partId: number | null;
   costPerBaseUnit: number | null;
+  baseUnit: string;
 };
 
 /**
@@ -30,7 +31,8 @@ export function ProductPicker({
     stockQuantity: number | null,
     partName: string | null,
     partId: number | null,
-    costPerBaseUnit: number | null
+    costPerBaseUnit: number | null,
+    baseUnit: string
   ) => void;
 }>) {
   const [search, setSearch] = useState('');
@@ -56,6 +58,7 @@ export function ProductPicker({
           quantity: item.quantity,
           partName,
           partId: item.part_detail?.pk ?? item.part ?? null,
+          baseUnit: item.part_detail?.units || t`pcs`,
           costPerBaseUnit:
             item.purchase_price === null || item.purchase_price === undefined
               ? null
@@ -87,7 +90,8 @@ export function ProductPicker({
           selected?.quantity ?? null,
           selected?.partName ?? null,
           selected?.partId ?? null,
-          selected?.costPerBaseUnit ?? null
+          selected?.costPerBaseUnit ?? null,
+          selected?.baseUnit ?? t`pcs`
         );
       }}
       nothingFoundMessage={
@@ -99,12 +103,36 @@ export function ProductPicker({
 }
 
 export function StockAvailabilityHint({
-  quantity
-}: Readonly<{ quantity: number | null }>) {
+  quantity,
+  baseUnit = 'pcs',
+  unitName,
+  unitFactor = 1,
+  requested
+}: Readonly<{
+  quantity: number | null;
+  baseUnit?: string;
+  unitName?: string | null;
+  unitFactor?: number;
+  // quantity the cashier typed, in the chosen unit
+  requested?: number | '';
+}>) {
   if (quantity === null) return null;
+  const inUnits = unitFactor > 1 ? Math.floor(quantity / unitFactor) : null;
+  const rest = unitFactor > 1 ? quantity - (inUnits ?? 0) * unitFactor : 0;
+  const tooMany =
+    typeof requested === 'number' && requested * unitFactor > quantity;
+
+  let text = quantity > 0 ? t`${quantity} ${baseUnit} in stock` : t`Out of stock`;
+  if (quantity > 0 && inUnits !== null && unitName) {
+    text += rest
+      ? ` (= ${inUnits} ${unitName} + ${rest} ${baseUnit})`
+      : ` (= ${inUnits} ${unitName})`;
+  }
+  if (tooMany) text += ` — ${t`not enough stock`}`;
+
   return (
-    <Text size='xs' c={quantity > 0 ? 'dimmed' : 'red'}>
-      {quantity > 0 ? t`${quantity} currently in stock` : t`Out of stock`}
+    <Text size='xs' c={quantity > 0 && !tooMany ? 'dimmed' : 'red'}>
+      {text}
     </Text>
   );
 }

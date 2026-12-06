@@ -76,7 +76,9 @@ export const STATIONERY_HIDDEN_STOCK_COLUMNS = [
   'batch',
   'status',
   'stock_value',
-  'creation_date'
+  'creation_date',
+  'updated',
+  'stocktake_date'
 ];
 
 export function isStockColumnHidden(accessor: string): boolean {
@@ -87,3 +89,29 @@ export function isStockColumnHidden(accessor: string): boolean {
 }
 
 export const STATIONERY_HIDE_STOCK_ORDER_BUTTON = STATIONERY_HIDING_ENABLED;
+
+/**
+ * Product Details: only these fields are shown (allow-list). Everything else
+ * (locked, template, assembly, component, testable, trackable, virtual,
+ * purchaseable, subscribed, IPN, revision, keywords, link, ...) is hidden.
+ */
+export const STATIONERY_VISIBLE_PART_FIELDS = [
+  'name',
+  'description',
+  'category',
+  'units',
+  'total_in_stock',
+  'unallocated_stock',
+  'active',
+  'salable',
+  'creation_date'
+];
+
+export function filterPartDetailFields<T extends { name?: string }>(
+  fields: T[]
+): T[] {
+  if (!STATIONERY_HIDING_ENABLED) return fields;
+  return fields.filter(
+    (f) => !f.name || STATIONERY_VISIBLE_PART_FIELDS.includes(f.name)
+  );
+}

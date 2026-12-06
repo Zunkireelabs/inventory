@@ -294,13 +294,13 @@ export default function PartDetail() {
         icon: <IconInfoCircle />,
         content: (
           <>
+            <ProductUnitsTable part={part} />
             <PartDetailsPanel
               instance={part}
               allowImageEdit
               refreshInstance={refreshInstance}
               additionalContent={revisionSelector}
             />
-            <ProductUnitsTable part={part} />
           </>
         )
       },
