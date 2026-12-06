@@ -383,6 +383,26 @@ msgstr "Below cost: this unit costs {0}"
 msgid "VAT / PAN no."
 msgstr "VAT / PAN no."
 
+#: src/components/stationery/RecentTransactionRow.tsx:58
+msgid "backdated"
+msgstr "backdated"
+
+#: src/components/stationery/RecordSaleButton.tsx:511
+msgid "Sale date"
+msgstr "Sale date"
+
+#: src/components/stationery/RecordSaleButton.tsx:519
+msgid "Also reduce stock"
+msgstr "Also reduce stock"
+
+#: src/components/stationery/RecordSaleButton.tsx:539
+msgid "Cancel backdating"
+msgstr "Cancel backdating"
+
+#: src/components/stationery/RecordSaleButton.tsx:549
+msgid "Backdate this sale"
+msgstr "Backdate this sale"
+
 #~ msgid "An error occurred while rendering this component. Refer to the console for more information."
 #~ msgstr "An error occurred while rendering this component. Refer to the console for more information."
 

@@ -1,4 +1,5 @@
-import { Group, Stack, Text } from '@mantine/core';
+import { Badge, Group, Stack, Text } from '@mantine/core';
+import { t } from '@lingui/core/macro';
 
 import { formatMoney } from './format';
 import { TransactionStatusBadge } from './TransactionStatusBadge';
@@ -10,6 +11,9 @@ export type RecentTransaction = {
   customer_name?: string | null;
   total_value: string;
   created_at: string;
+  // effective sale day, and whether it differs from the day it was recorded
+  sale_date?: string;
+  backdated?: boolean;
 };
 
 function timeAgo(iso: string): string {
@@ -48,9 +52,20 @@ export function RecentTransactionRow({
         <Text size='sm' fw={600}>
           {formatMoney(transaction.total_value)}
         </Text>
-        <Text size='xs' c='dimmed'>
-          {timeAgo(transaction.created_at)}
-        </Text>
+        {transaction.backdated ? (
+          <Group gap={4} wrap='nowrap'>
+            <Badge size='xs' variant='light' color='orange'>
+              {t`backdated`}
+            </Badge>
+            <Text size='xs' c='dimmed'>
+              {transaction.sale_date}
+            </Text>
+          </Group>
+        ) : (
+          <Text size='xs' c='dimmed'>
+            {timeAgo(transaction.created_at)}
+          </Text>
+        )}
       </Stack>
     </Group>
   );

@@ -2,7 +2,9 @@ import { t } from '@lingui/core/macro';
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Button,
+  Checkbox,
   Divider,
   Group,
   Modal,
@@ -30,6 +32,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { api } from '../../App';
+import { useUserState } from '../../states/UserState';
 import { CustomerPicker } from './CustomerPicker';
 import { PartSaleUnitPicker } from './PartSaleUnitPicker';
 import { formatMoney } from './format';
@@ -116,7 +119,11 @@ type SuccessState =
 const INITIAL_FORM = {
   customerId: null as number | null,
   dueDate: null as string | null,
-  notes: ''
+  notes: '',
+  // Superuser-only backdating: shown after "Backdate this sale" is clicked
+  backdate: false,
+  saleDate: null as string | null,
+  reduceStock: true
 };
 
 /**
@@ -139,6 +146,7 @@ export default function RecordSaleButton({
   fullWidth
 }: Readonly<{ onSuccess?: () => void; fullWidth?: boolean }>) {
   const navigate = useNavigate();
+  const isSuperuser = useUserState((s) => s.isSuperuser());
   const isMobile = useMediaQuery('(max-width: 48em)');
   const [opened, setOpened] = useState(false);
   const [saleType, setSaleType] = useState<SaleType>('b2c_cash');
@@ -173,7 +181,14 @@ export default function RecordSaleButton({
       l.unitValue > 0
   );
 
-  const canSubmit = linesValid && (!isB2B || !!form.customerId);
+  // Backdating (superuser only; the server enforces it too). The date is a
+  // plain YYYY-MM-DD string, never converted through a Date/UTC.
+  const backdateFields =
+    isSuperuser && form.backdate && form.saleDate
+      ? { sale_date: form.saleDate, reduce_stock: form.reduceStock }
+      : {};
+
+  const canSubmit = linesValid && (!isB2B || !!form.customerId) && !(isSuperuser && form.backdate && !form.saleDate);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -189,7 +204,8 @@ export default function RecordSaleButton({
           })),
           customer_id: form.customerId,
           due_date: form.dueDate || undefined,
-          notes: form.notes
+          notes: form.notes,
+          ...backdateFields
         });
         return { kind: 'b2b' as const, data: response.data };
       }
@@ -202,7 +218,8 @@ export default function RecordSaleButton({
           quantity: l.quantity,
           unit_value: l.unitValue || 0,
           sale_unit_id: l.saleUnitId,
-          notes: form.notes
+          notes: form.notes,
+          ...backdateFields
         });
         summaries.push({
           partName: l.partName ?? '',
@@ -486,6 +503,52 @@ export default function RecordSaleButton({
                 clearable
               />
             )}
+
+            {isSuperuser &&
+              (form.backdate ? (
+                <Stack gap='xs'>
+                  <DateInput
+                    label={t`Sale date`}
+                    valueFormat='YYYY-MM-DD'
+                    maxDate={new Date()}
+                    value={form.saleDate}
+                    onChange={(v) => setForm((f) => ({ ...f, saleDate: v }))}
+                    required
+                  />
+                  <Checkbox
+                    label={t`Also reduce stock`}
+                    checked={form.reduceStock}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      setForm((f) => ({ ...f, reduceStock: checked }));
+                    }}
+                  />
+                  <Anchor
+                    component='button'
+                    type='button'
+                    size='xs'
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        backdate: false,
+                        saleDate: null,
+                        reduceStock: true
+                      }))
+                    }
+                  >
+                    {t`Cancel backdating`}
+                  </Anchor>
+                </Stack>
+              ) : (
+                <Anchor
+                  component='button'
+                  type='button'
+                  size='xs'
+                  onClick={() => setForm((f) => ({ ...f, backdate: true }))}
+                >
+                  {t`Backdate this sale`}
+                </Anchor>
+              ))}
 
             <Textarea
               label={t`Notes`}
