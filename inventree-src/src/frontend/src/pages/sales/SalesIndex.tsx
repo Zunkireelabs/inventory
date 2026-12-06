@@ -1,3 +1,4 @@
+import { filterPanels } from '../../defaults/stationeryHidden';
 import { t } from '@lingui/core/macro';
 import { Stack } from '@mantine/core';
 import {
@@ -104,7 +105,7 @@ export default function SalesIndex() {
   });
 
   const panels = useMemo(() => {
-    return [
+    return filterPanels('sales', [
       SegmentedControlPanel({
         name: 'salesorders',
         label: t`Sales Orders`,
@@ -203,7 +204,7 @@ export default function SalesIndex() {
           }
         ]
       })
-    ];
+    ]);
   }, [user, customersView, salesOrderView, returnOrderView]);
 
   if (!user.isLoggedIn() || !user.hasViewRole(UserRoles.sales_order)) {

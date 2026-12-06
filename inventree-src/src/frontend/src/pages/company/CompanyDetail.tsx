@@ -1,3 +1,4 @@
+import { filterPanels } from '../../defaults/stationeryHidden';
 import { t } from '@lingui/core/macro';
 import { Skeleton, Stack } from '@mantine/core';
 import {
@@ -99,7 +100,7 @@ export default function CompanyDetail(props: Readonly<CompanyDetailProps>) {
   );
 
   const companyPanels: PanelType[] = useMemo(() => {
-    return [
+    return filterPanels('company', [
       {
         name: 'details',
         label: t`Company Details`,
@@ -223,7 +224,7 @@ export default function CompanyDetail(props: Readonly<CompanyDetailProps>) {
         model_id: company.pk,
         note_count: instanceInfo.note_count
       })
-    ];
+    ]);
   }, [id, company, user, instanceInfo]);
 
   const editCompany = useEditApiFormModal({

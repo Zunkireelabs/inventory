@@ -1,3 +1,4 @@
+import { filterPanels } from '../../defaults/stationeryHidden';
 import { t } from '@lingui/core/macro';
 import { Accordion, Skeleton, Stack } from '@mantine/core';
 import {
@@ -183,7 +184,7 @@ export default function StockDetail() {
   }, [trackedBomItemQuery, stockitem]);
 
   const stockPanels: PanelType[] = useMemo(() => {
-    return [
+    return filterPanels('stockitem', [
       {
         name: 'details',
         label: t`Stock Details`,
@@ -321,7 +322,7 @@ export default function StockDetail() {
         model_id: stockitem.pk,
         note_count: instanceInfo.note_count
       })
-    ];
+    ]);
   }, [
     showSalesAllocations,
     showBuildAllocations,

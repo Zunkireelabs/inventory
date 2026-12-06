@@ -1,3 +1,4 @@
+import { filterPanels } from '../../defaults/stationeryHidden';
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
 import { UserRoles } from '@lib/enums/Roles';
@@ -118,7 +119,7 @@ export default function Stock() {
   const [transferOrderView, setTransferOrderView] = useState<string>('table');
 
   const locationPanels: PanelType[] = useMemo(() => {
-    return [
+    return filterPanels('location', [
       {
         name: 'details',
         label: t`Location Details`,
@@ -215,7 +216,7 @@ export default function Stock() {
         hidden: !location.pk,
         parameter_count: instanceInfo.parameter_count
       })
-    ];
+    ]);
   }, [sublocationView, transferOrderView, location, id, instanceInfo]);
 
   const editLocation = useEditApiFormModal({

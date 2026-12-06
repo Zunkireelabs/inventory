@@ -1,3 +1,4 @@
+import { filterPanels } from '../../defaults/stationeryHidden';
 import { t } from '@lingui/core/macro';
 import { Stack } from '@mantine/core';
 import {
@@ -89,7 +90,7 @@ export default function PurchasingIndex() {
   });
 
   const panels = useMemo(() => {
-    return [
+    return filterPanels('purchasing', [
       SegmentedControlPanel({
         name: 'purchaseorders',
         label: t`Purchase Orders`,
@@ -222,7 +223,7 @@ export default function PurchasingIndex() {
           }
         ]
       })
-    ];
+    ]);
   }, [
     user,
     manufacturerPartsView,

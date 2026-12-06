@@ -1,3 +1,7 @@
+import {
+  STATIONERY_HIDE_STOCK_ORDER_BUTTON,
+  isStockColumnHidden
+} from '../../defaults/stationeryHidden';
 import { t } from '@lingui/core/macro';
 import { useMemo, useState } from 'react';
 
@@ -384,7 +388,11 @@ export function StockItemTable({
       stockItemTableColumns({
         showLocation: showLocation ?? true,
         showPricing: showPricing ?? true
-      }),
+      }).map((col) =>
+        isStockColumnHidden(String(col.accessor))
+          ? { ...col, hidden: true }
+          : col
+      ),
     [showLocation, showPricing]
   );
 
@@ -450,7 +458,10 @@ export function StockItemTable({
       stockAdjustActions.dropdown,
       <ActionButton
         key='stock-order'
-        hidden={!user.hasAddRole(UserRoles.purchase_order)}
+        hidden={
+          STATIONERY_HIDE_STOCK_ORDER_BUTTON ||
+          !user.hasAddRole(UserRoles.purchase_order)
+        }
         tooltip={t`Order items`}
         icon={<InvenTreeIcon icon='buy' />}
         disabled={!table.hasSelectedRecords}
