@@ -17,11 +17,20 @@ from rest_framework.views import APIView
 from company.models import Company
 from stock.models import StockItem
 
-from .models import Invoice, InvoiceLineItem, Payment, PartSaleUnit, SaleTypeMovement
+from .models import (
+    Invoice,
+    InvoiceLineItem,
+    Payment,
+    PartSaleUnit,
+    Purchase,
+    SaleTypeMovement,
+)
 from .services import (
     OUTBOUND_TYPES,
     InvalidSaleUnitError,
+    PurchaseValidationError,
     SaleRecordingError,
+    create_purchase,
     record_sale_movement,
     resolve_sale_quantity,
 )
@@ -967,3 +976,73 @@ class MovementListView(APIView):
             })
 
         return Response({'count': count, 'results': results})
+
+
+def _serialize_purchase(purchase, *, with_lines=False):
+    lines = list(purchase.lines.select_related('part'))
+    result = {
+        'id': purchase.id,
+        'date': purchase.date.isoformat(),
+        'location_id': purchase.location_id,
+        'location_name': purchase.location.name,
+        'supplier_id': purchase.supplier_id,
+        'supplier_name': purchase.supplier.name if purchase.supplier else '',
+        'bill_number': purchase.bill_number,
+        'note': purchase.note,
+        'line_count': len(lines),
+        'total_pieces': str(sum((ln.pieces for ln in lines), Decimal('0'))),
+        'total_cost': str(sum((ln.total_cost for ln in lines), Decimal('0'))),
+        'created_at': purchase.created_at.isoformat(),
+    }
+    if with_lines:
+        result['lines'] = [
+            {
+                'id': ln.id,
+                'part_id': ln.part_id,
+                'part_name': ln.part.name,
+                'unit_name': ln.unit_name,
+                'pieces_per_unit': str(ln.pieces_per_unit),
+                'quantity': str(ln.quantity),
+                'pieces': str(ln.pieces),
+                'cost_per_unit': str(ln.cost_per_unit),
+                'cost_per_piece': str(ln.cost_per_piece),
+                'total_cost': str(ln.total_cost),
+                'selling_price': str(ln.selling_price) if ln.selling_price is not None else None,
+                'stock_item_id': ln.stock_item_id,
+            }
+            for ln in lines
+        ]
+    return result
+
+
+class PurchaseListView(APIView):
+    """GET: purchase history, newest first.
+    POST: record a purchase (see services.create_purchase). Atomic: any
+    invalid line saves nothing.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        purchases = Purchase.objects.select_related('location', 'supplier').prefetch_related('lines')
+        return Response([_serialize_purchase(p) for p in purchases])
+
+    def post(self, request):
+        try:
+            purchase = create_purchase(user=request.user, data=request.data)
+        except PurchaseValidationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(_serialize_purchase(purchase, with_lines=True), status=status.HTTP_201_CREATED)
+
+
+class PurchaseDetailView(APIView):
+    """GET: one purchase with its lines (view only)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        try:
+            purchase = Purchase.objects.select_related('location', 'supplier').get(pk=pk)
+        except Purchase.DoesNotExist:
+            return Response({'detail': 'Purchase not found'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(_serialize_purchase(purchase, with_lines=True))

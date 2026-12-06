@@ -290,3 +290,66 @@ class Payment(models.Model):
 
     def __str__(self):
         return f'{self.invoice.reference}: {self.amount} ({self.get_method_display()})'
+
+
+class Purchase(models.Model):
+    """One stock purchase (a supplier bill, or opening stock). Recorded for
+    cost history and a read-only purchase history screen; stock itself lives
+    in InvenTree StockItems created by the purchase API. Never edited or
+    deleted after saving: mistakes are fixed with a stock adjustment.
+    """
+
+    date = models.DateField(default=timezone.localdate)
+    location = models.ForeignKey(
+        'stock.StockLocation', on_delete=models.PROTECT, related_name='+'
+    )
+    supplier = models.ForeignKey(
+        'company.Company', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    bill_number = models.CharField(max_length=100, blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-id']
+
+    def __str__(self):
+        return f'Purchase {self.pk} on {self.date}'
+
+
+class PurchaseLine(models.Model):
+    """One product line of a Purchase. Quantities and prices are kept exactly
+    as entered (unit_name, quantity, cost_per_unit) and also converted to base
+    units (pieces, cost_per_piece), which is what the stock item holds.
+    """
+
+    purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name='lines')
+    part = models.ForeignKey('part.Part', on_delete=models.PROTECT, related_name='+')
+    sale_unit = models.ForeignKey(
+        PartSaleUnit, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    unit_name = models.CharField(max_length=50)
+    pieces_per_unit = models.DecimalField(max_digits=15, decimal_places=5)
+    quantity = models.DecimalField(max_digits=15, decimal_places=5)
+    pieces = models.DecimalField(max_digits=15, decimal_places=5)
+    cost_per_unit = models.DecimalField(max_digits=15, decimal_places=5)
+    cost_per_piece = models.DecimalField(max_digits=19, decimal_places=6)
+    # Selling price per unit that was written back to the product, or null
+    # when the price was left as it was.
+    selling_price = models.DecimalField(max_digits=15, decimal_places=5, null=True, blank=True)
+    stock_item = models.ForeignKey(
+        'stock.StockItem', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+
+    class Meta:
+        ordering = ['id']
+
+    @property
+    def total_cost(self):
+        return self.quantity * self.cost_per_unit
+
+    def __str__(self):
+        return f'{self.part_id} x{self.quantity} {self.unit_name}'
