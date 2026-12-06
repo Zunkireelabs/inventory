@@ -14,6 +14,370 @@ msgstr ""
 "Plural-Forms: \n"
 "X-Generator: @lingui/cli\n"
 
+#: src/components/stationery/PartSaleUnitPicker.tsx:81
+#: src/components/stationery/ProductUnitsTable.tsx:309
+#: src/components/stationery/PurchaseEntry.tsx:708
+#: src/components/stationery/PurchaseEntry.tsx:709
+msgid "Unit"
+msgstr "Unit"
+
+#: src/components/stationery/PartSaleUnitPicker.tsx:82
+msgid "Base unit"
+msgstr "Base unit"
+
+#: src/components/stationery/ProductPicker.tsx:61
+#: src/components/stationery/ProductPicker.tsx:94
+#: src/components/stationery/PurchaseEntry.tsx:102
+msgid "pcs"
+msgstr "pcs"
+
+#: src/components/stationery/ProductPicker.tsx:125
+msgid "{quantity} {baseUnit} in stock"
+msgstr "{quantity} {baseUnit} in stock"
+
+#: src/components/stationery/ProductPicker.tsx:132
+msgid "not enough stock"
+msgstr "not enough stock"
+
+#: src/components/stationery/ProductUnitsTable.tsx:115
+msgid "Selling price saved"
+msgstr "Selling price saved"
+
+#: src/components/stationery/ProductUnitsTable.tsx:119
+msgid "Could not save the selling price"
+msgstr "Could not save the selling price"
+
+#: src/components/stationery/ProductUnitsTable.tsx:128
+msgid "piece"
+msgstr "piece"
+
+#: src/components/stationery/ProductUnitsTable.tsx:151
+msgid "Enter a unit name and how many base units it contains."
+msgstr "Enter a unit name and how many base units it contains."
+
+#: src/components/stationery/ProductUnitsTable.tsx:181
+msgid "Could not save unit"
+msgstr "Could not save unit"
+
+#: src/components/stationery/ProductUnitsTable.tsx:196
+msgid "Could not delete unit"
+msgstr "Could not delete unit"
+
+#: src/components/stationery/ProductUnitsTable.tsx:202
+#: src/components/stationery/ProductUnitsTable.tsx:356
+msgid "Delete unit"
+msgstr "Delete unit"
+
+#. placeholder {0}: unit.name
+#: src/components/stationery/ProductUnitsTable.tsx:205
+msgid "Delete the unit \"{0}\"? Past sales are not changed."
+msgstr "Delete the unit \"{0}\"? Past sales are not changed."
+
+#: src/components/stationery/ProductUnitsTable.tsx:217
+#: src/components/stationery/PurchaseEntry.tsx:272
+msgid "Unit name"
+msgstr "Unit name"
+
+#: src/components/stationery/ProductUnitsTable.tsx:218
+msgid "e.g. pack"
+msgstr "e.g. pack"
+
+#: src/components/stationery/ProductUnitsTable.tsx:225
+#: src/components/stationery/ProductUnitsTable.tsx:310
+#: src/components/stationery/PurchaseEntry.tsx:279
+msgid "Pieces in one"
+msgstr "Pieces in one"
+
+#: src/components/stationery/ProductUnitsTable.tsx:236
+#: src/components/stationery/PurchaseEntry.tsx:287
+msgid "Selling price"
+msgstr "Selling price"
+
+#: src/components/stationery/ProductUnitsTable.tsx:251
+msgid "Save unit"
+msgstr "Save unit"
+
+#: src/components/stationery/ProductUnitsTable.tsx:274
+msgid "Selling units"
+msgstr "Selling units"
+
+#: src/components/stationery/ProductUnitsTable.tsx:277
+msgid "Base unit (smallest you sell)"
+msgstr "Base unit (smallest you sell)"
+
+#: src/components/stationery/ProductUnitsTable.tsx:278
+msgid "Stock is counted in the base unit. Add packs or boxes below as \"N base units\" with their own price; the price you type at the till can still be changed."
+msgstr "Stock is counted in the base unit. Add packs or boxes below as \"N base units\" with their own price; the price you type at the till can still be changed."
+
+#: src/components/stationery/ProductUnitsTable.tsx:283
+msgid "Selling price of one {baseUnit}"
+msgstr "Selling price of one {baseUnit}"
+
+#: src/components/stationery/ProductUnitsTable.tsx:284
+msgid "Packs are priced as pieces x this price (you can edit each pack price)."
+msgstr "Packs are priced as pieces x this price (you can edit each pack price)."
+
+#: src/components/stationery/ProductUnitsTable.tsx:302
+msgid "Save price"
+msgstr "Save price"
+
+#: src/components/stationery/ProductUnitsTable.tsx:324
+msgid "not set"
+msgstr "not set"
+
+#: src/components/stationery/ProductUnitsTable.tsx:341
+msgid "Edit unit"
+msgstr "Edit unit"
+
+#: src/components/stationery/ProductUnitsTable.tsx:375
+msgid "Add unit"
+msgstr "Add unit"
+
+#: src/components/stationery/PurchaseEntry.tsx:182
+msgid "Search product"
+msgstr "Search product"
+
+#: src/components/stationery/PurchaseEntry.tsx:232
+msgid "Enter a unit name and how many pieces it contains."
+msgstr "Enter a unit name and how many pieces it contains."
+
+#: src/components/stationery/PurchaseEntry.tsx:255
+msgid "Could not add the unit"
+msgstr "Could not add the unit"
+
+#: src/components/stationery/PurchaseEntry.tsx:266
+msgid "Add unit: {partName}"
+msgstr "Add unit: {partName}"
+
+#: src/components/stationery/PurchaseEntry.tsx:273
+msgid "e.g. dozen"
+msgstr "e.g. dozen"
+
+#: src/components/stationery/PurchaseEntry.tsx:288
+msgid "Optional. You can also set it on the purchase line."
+msgstr "Optional. You can also set it on the purchase line."
+
+#: src/components/stationery/PurchaseEntry.tsx:333
+msgid "Enter the supplier name."
+msgstr "Enter the supplier name."
+
+#: src/components/stationery/PurchaseEntry.tsx:349
+msgid "Main"
+msgstr "Main"
+
+#: src/components/stationery/PurchaseEntry.tsx:360
+msgid "Could not add supplier"
+msgstr "Could not add supplier"
+
+#: src/components/stationery/PurchaseEntry.tsx:368
+msgid "Add supplier"
+msgstr "Add supplier"
+
+#: src/components/stationery/PurchaseEntry.tsx:371
+msgid "Supplier name"
+msgstr "Supplier name"
+
+#: src/components/stationery/PurchaseEntry.tsx:379
+msgid "Phone"
+msgstr "Phone"
+
+#: src/components/stationery/PurchaseEntry.tsx:380
+#: src/components/stationery/PurchaseEntry.tsx:386
+msgid "optional"
+msgstr "optional"
+
+#: src/components/stationery/PurchaseEntry.tsx:506
+msgid "Choose a product"
+msgstr "Choose a product"
+
+#: src/components/stationery/PurchaseEntry.tsx:507
+msgid "Enter a quantity above 0"
+msgstr "Enter a quantity above 0"
+
+#: src/components/stationery/PurchaseEntry.tsx:508
+msgid "Enter the cost price"
+msgstr "Enter the cost price"
+
+#. placeholder {0}: lines.length
+#. placeholder {1}: String(formatQty(totalPieces))
+#: src/components/stationery/PurchaseEntry.tsx:553
+msgid "Purchase saved: {0} line(s), {1} pieces added to stock."
+msgstr "Purchase saved: {0} line(s), {1} pieces added to stock."
+
+#: src/components/stationery/PurchaseEntry.tsx:565
+msgid "Could not save the purchase. Nothing was saved."
+msgstr "Could not save the purchase. Nothing was saved."
+
+#: src/components/stationery/PurchaseEntry.tsx:578
+#: src/pages/purchasing/PurchasingIndex.tsx:100
+msgid "New Purchase"
+msgstr "New Purchase"
+
+#: src/components/stationery/PurchaseEntry.tsx:580
+msgid "Add stock you bought. Stock is saved in pieces."
+msgstr "Add stock you bought. Stock is saved in pieces."
+
+#: src/components/stationery/PurchaseEntry.tsx:593
+msgid "View purchase history"
+msgstr "View purchase history"
+
+#: src/components/stationery/PurchaseEntry.tsx:599
+msgid "Not saved"
+msgstr "Not saved"
+
+#: src/components/stationery/PurchaseEntry.tsx:623
+msgid "Choose a location"
+msgstr "Choose a location"
+
+#: src/components/stationery/PurchaseEntry.tsx:627
+msgid "Supplier (optional)"
+msgstr "Supplier (optional)"
+
+#: src/components/stationery/PurchaseEntry.tsx:643
+msgid "+ Add supplier"
+msgstr "+ Add supplier"
+
+#: src/components/stationery/PurchaseEntry.tsx:647
+msgid "Bill number (optional)"
+msgstr "Bill number (optional)"
+
+#: src/components/stationery/PurchaseEntry.tsx:648
+msgid "e.g. INV-2041"
+msgstr "e.g. INV-2041"
+
+#: src/components/stationery/PurchaseEntry.tsx:654
+msgid "Note (optional)"
+msgstr "Note (optional)"
+
+#: src/components/stationery/PurchaseEntry.tsx:655
+msgid "e.g. Opening stock, Dec delivery"
+msgstr "e.g. Opening stock, Dec delivery"
+
+#: src/components/stationery/PurchaseEntry.tsx:730
+msgid "+ Add unit"
+msgstr "+ Add unit"
+
+#: src/components/stationery/PurchaseEntry.tsx:735
+msgid "Cost price (per unit)"
+msgstr "Cost price (per unit)"
+
+#: src/components/stationery/PurchaseEntry.tsx:745
+msgid "Selling price (per unit)"
+msgstr "Selling price (per unit)"
+
+#. placeholder {0}: formatMoney(d.current)
+#: src/components/stationery/PurchaseEntry.tsx:754
+msgid "current: {0}"
+msgstr "current: {0}"
+
+#: src/components/stationery/PurchaseEntry.tsx:756
+msgid "no price set yet"
+msgstr "no price set yet"
+
+#: src/components/stationery/PurchaseEntry.tsx:769
+msgid "Remove line"
+msgstr "Remove line"
+
+#: src/components/stationery/PurchaseEntry.tsx:790
+msgid "Adds"
+msgstr "Adds"
+
+#: src/components/stationery/PurchaseEntry.tsx:798
+msgid "Cost per"
+msgstr "Cost per"
+
+#: src/components/stationery/PurchaseEntry.tsx:804
+msgid "Selling"
+msgstr "Selling"
+
+#: src/components/stationery/PurchaseEntry.tsx:827
+msgid "Profit on cost"
+msgstr "Profit on cost"
+
+#: src/components/stationery/PurchaseEntry.tsx:828
+msgid "selling below cost"
+msgstr "selling below cost"
+
+#. placeholder {0}: String(formatMoney(d.price))
+#: src/components/stationery/PurchaseEntry.tsx:834
+msgid "Price will be set: {0} ({unitName})"
+msgstr "Price will be set: {0} ({unitName})"
+
+#. placeholder {0}: String(formatMoney(d.current))
+#. placeholder {1}: String(formatMoney(d.price))
+#: src/components/stationery/PurchaseEntry.tsx:835
+msgid "Product price will be updated: {0} → {1} ({unitName})"
+msgstr "Product price will be updated: {0} → {1} ({unitName})"
+
+#. placeholder {0}: String((dupOf(i) ?? 0) + 1)
+#: src/components/stationery/PurchaseEntry.tsx:840
+msgid "Already on line {0}"
+msgstr "Already on line {0}"
+
+#: src/components/stationery/PurchaseEntry.tsx:858
+msgid "Add line"
+msgstr "Add line"
+
+#: src/components/stationery/PurchaseEntry.tsx:864
+msgid "line"
+msgstr "line"
+
+#: src/components/stationery/PurchaseEntry.tsx:864
+msgid "lines"
+msgstr "lines"
+
+#: src/components/stationery/PurchaseEntry.tsx:865
+msgid "pieces"
+msgstr "pieces"
+
+#: src/components/stationery/PurchaseEntry.tsx:875
+msgid "Save purchase"
+msgstr "Save purchase"
+
+#. placeholder {0}: p?.date ?? ''
+#: src/components/stationery/PurchaseHistory.tsx:52
+msgid "Purchase {0}"
+msgstr "Purchase {0}"
+
+#: src/components/stationery/PurchaseHistory.tsx:64
+#: src/components/stationery/PurchaseHistory.tsx:125
+msgid "Bill number"
+msgstr "Bill number"
+
+#: src/components/stationery/PurchaseHistory.tsx:74
+msgid "Cost per unit"
+msgstr "Cost per unit"
+
+#: src/components/stationery/PurchaseHistory.tsx:75
+msgid "Pieces added"
+msgstr "Pieces added"
+
+#: src/components/stationery/PurchaseHistory.tsx:76
+msgid "Cost per piece"
+msgstr "Cost per piece"
+
+#: src/components/stationery/PurchaseHistory.tsx:128
+msgid "Lines"
+msgstr "Lines"
+
+#: src/components/stationery/PurchaseHistory.tsx:131
+msgid "Pieces"
+msgstr "Pieces"
+
+#: src/components/stationery/PurchaseHistory.tsx:154
+msgid "No purchases yet"
+msgstr "No purchases yet"
+
+#. placeholder {0}: line.listPrice
+#: src/components/stationery/RecordSaleButton.tsx:452
+msgid "Price changed from {0}"
+msgstr "Price changed from {0}"
+
+#. placeholder {0}: line.costPerBaseUnit * line.unitFactor
+#: src/components/stationery/RecordSaleButton.tsx:461
+msgid "Below cost: this unit costs {0}"
+msgstr "Below cost: this unit costs {0}"
+
 #~ msgid "An error occurred while rendering this component. Refer to the console for more information."
 #~ msgstr "An error occurred while rendering this component. Refer to the console for more information."
 
