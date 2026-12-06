@@ -108,6 +108,10 @@ export default function InvoiceDetailPage() {
       {recordPaymentModal.modal}
       <PageDetail
         title={invoice.reference}
+        breadcrumbs={[
+          { name: t`Sales`, url: '/sales/index/' },
+          { name: t`Receivables`, url: '/sales/index/receivables' }
+        ]}
         actions={[
           <Button
             key='record-payment'

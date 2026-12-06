@@ -48,7 +48,7 @@ export function InvoiceTable({
       render: (row) => (
         <Anchor
           component='button'
-          onClick={() => navigate(`/receivables/invoice/${row.id}`)}
+          onClick={() => navigate(`/sales/receivables/invoice/${row.id}`)}
         >
           {row.reference}
         </Anchor>

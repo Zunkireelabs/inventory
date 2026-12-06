@@ -5,11 +5,13 @@ import {
   IconBuildingStore,
   IconCalendar,
   IconCubeSend,
+  IconCurrencyDollar,
   IconListDetails,
   IconTable,
   IconTruckDelivery,
   IconTruckReturn
 } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import type { EventContentArg } from '@fullcalendar/core';
@@ -21,6 +23,7 @@ import OrderCalendar from '../../components/calendar/OrderCalendar';
 import OrderCalendarToolTip from '../../components/calendar/OrderCalendarToolTip';
 import PermissionDenied from '../../components/errors/PermissionDenied';
 import { PageDetail } from '../../components/nav/PageDetail';
+import { InvoiceListPanel } from '../stationery/InvoiceListPage';
 import { PanelGroup } from '../../components/panels/PanelGroup';
 import RecordSaleButton from '../../components/stationery/RecordSaleButton';
 import SegmentedControlPanel from '../../components/panels/SegmentedControlPanel';
@@ -86,6 +89,7 @@ const ReturnOrderCalendar = () => {
 };
 
 export default function SalesIndex() {
+  const queryClient = useQueryClient();
   const user = useUserState();
   const globalSettings = useGlobalSettingsState();
 
@@ -203,7 +207,13 @@ export default function SalesIndex() {
             )
           }
         ]
-      })
+      }),
+      {
+        name: 'receivables',
+        label: t`Receivables`,
+        icon: <IconCurrencyDollar />,
+        content: <InvoiceListPanel />
+      }
     ]);
   }, [user, customersView, salesOrderView, returnOrderView]);
 
@@ -215,7 +225,16 @@ export default function SalesIndex() {
     <Stack>
       <PageDetail
         title={t`Sales`}
-        actions={[<RecordSaleButton key='record-sale' />]}
+        actions={[
+          <RecordSaleButton
+            key='record-sale'
+            onSuccess={() =>
+              queryClient.invalidateQueries({
+                queryKey: ['stationery-invoice-list']
+              })
+            }
+          />
+        ]}
       />
       <PanelGroup
         pageKey='sales-index'

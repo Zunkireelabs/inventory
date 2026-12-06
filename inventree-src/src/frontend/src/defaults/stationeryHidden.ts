@@ -24,8 +24,8 @@ export const STATIONERY_VISIBLE_PANELS: Record<string, string[]> = {
   // Purchasing index. The first visible panel is the one the page opens on:
   // New Purchase is first in the page's panel list.
   purchasing: ['new-purchase', 'purchase-history', 'suppliers'],
-  // Sales index
-  sales: ['customers']
+  // Sales index (Customers first, then Receivables)
+  sales: ['customers', 'receivables']
 };
 
 export function isPanelHidden(page: string, name: string): boolean {

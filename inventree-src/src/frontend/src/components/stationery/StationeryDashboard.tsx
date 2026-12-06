@@ -231,7 +231,7 @@ export default function StationeryDashboard() {
       <Card withBorder padding='md' radius='md'>
         <Group justify='space-between' mb='sm'>
           <Text fw={700}>{t`Outstanding Customers`}</Text>
-          <Anchor size='sm' component='button' onClick={() => navigate('/receivables/')}>
+          <Anchor size='sm' component='button' onClick={() => navigate('/sales/index/receivables')}>
             {t`View all`}
           </Anchor>
         </Group>

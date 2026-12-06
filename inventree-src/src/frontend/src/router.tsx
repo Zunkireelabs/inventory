@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 
 import { EagerLoadable, Loadable } from './functions/loading';
 import { onLocaleReady } from './functions/localeReady';
@@ -18,9 +18,11 @@ export const LoginLayoutComponent = EagerLoadable(
 export const Home = Loadable(lazy(() => import('./pages/Index/Home')));
 
 // Stationery sales plugin UI (invoices, receivables/sales/gift reports)
-export const InvoiceListPage = Loadable(
-  lazy(() => import('./pages/stationery/InvoiceListPage'))
-);
+function LegacyInvoiceRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/sales/receivables/invoice/${id}`} replace />;
+}
+
 export const InvoiceDetailPage = Loadable(
   lazy(() => import('./pages/stationery/InvoiceDetailPage'))
 );
@@ -230,10 +232,12 @@ export const routes = (
         <Route path='shipment/:id/*' element={<SalesOrderShipmentDetail />} />
         <Route path='return-order/:id/*' element={<ReturnOrderDetail />} />
         <Route path='customer/:id/*' element={<CustomerDetail />} />
+        <Route path='receivables/invoice/:id' element={<InvoiceDetailPage />} />
       </Route>
+      {/* Old receivables URLs (bookmarks, notification links) redirect to Sales */}
       <Route path='receivables/'>
-        <Route index element={<InvoiceListPage />} />
-        <Route path='invoice/:id' element={<InvoiceDetailPage />} />
+        <Route index element={<Navigate to='/sales/index/receivables' replace />} />
+        <Route path='invoice/:id' element={<LegacyInvoiceRedirect />} />
       </Route>
       <Route path='reports/'>
         <Route index element={<Navigate to='sales/' />} />

@@ -136,7 +136,7 @@ class Invoice(InvenTree.models.ReferenceIndexingMixin, models.Model):
 
     def get_absolute_url(self) -> str:
         """Get the frontend URL for this invoice."""
-        return pui_url(f'/receivables/invoice/{self.pk}')
+        return pui_url(f'/sales/receivables/invoice/{self.pk}')
 
     def save(self, *args, **kwargs):
         # Keep reference_int in sync on every save — ReferenceIndexingMixin's

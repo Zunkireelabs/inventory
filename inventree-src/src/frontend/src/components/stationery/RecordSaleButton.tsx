@@ -321,7 +321,7 @@ export default function RecordSaleButton({
                 <Button
                   onClick={() => {
                     closeModal();
-                    navigate(`/receivables/invoice/${success.invoiceId}`);
+                    navigate(`/sales/receivables/invoice/${success.invoiceId}`);
                   }}
                 >
                   {t`View Invoice`}

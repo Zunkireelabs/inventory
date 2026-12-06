@@ -10,7 +10,6 @@ import {
   IconBox,
   IconBuildingFactory2,
   IconChartBar,
-  IconCurrencyDollar,
   IconDashboard,
   IconPackages,
   IconShoppingCart,
@@ -73,11 +72,6 @@ export function getNavTabs(user: UserStateProps): NavTab[] {
       visible:
         user.hasViewVisible(UserRoles.sales_order) ||
         user.hasViewVisible(UserRoles.return_order)
-    },
-    {
-      name: 'receivables',
-      title: t`Receivables`,
-      icon: <IconCurrencyDollar />
     },
     {
       name: 'reports',

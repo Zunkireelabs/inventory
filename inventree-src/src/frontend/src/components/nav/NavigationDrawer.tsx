@@ -102,12 +102,6 @@ function DrawerContent({ closeFunc }: Readonly<{ closeFunc?: () => void }>) {
         icon: 'sales_orders'
       },
       {
-        id: 'receivables',
-        title: t`Receivables`,
-        link: '/receivables/',
-        icon: 'currency'
-      },
-      {
         id: 'reports',
         title: t`Reports`,
         link: '/reports/',
