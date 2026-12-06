@@ -246,7 +246,7 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
         />
       </Table.Td>
       <Table.Td>
-        <Group gap={4} wrap='nowrap'>
+        <Stack gap={2} align='center'>
           <ActionIcon
             aria-label={t`Save unit`}
             color='green'
@@ -263,7 +263,7 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
           >
             <IconX size={16} />
           </ActionIcon>
-        </Group>
+        </Stack>
       </Table.Td>
     </Table.Tr>
   );
@@ -336,7 +336,7 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
                   <Table.Td>{Number(u.conversion_factor)}</Table.Td>
                   <Table.Td>{u.price === null ? '—' : Number(u.price)}</Table.Td>
                   <Table.Td>
-                    <Group gap={4} wrap='nowrap'>
+                    <Stack gap={2} align='center'>
                       <ActionIcon
                         aria-label={t`Edit unit`}
                         variant='subtle'
@@ -360,7 +360,7 @@ export function ProductUnitsTable({ part }: Readonly<{ part: any }>) {
                       >
                         <IconTrash size={16} />
                       </ActionIcon>
-                    </Group>
+                    </Stack>
                   </Table.Td>
                 </Table.Tr>
               )

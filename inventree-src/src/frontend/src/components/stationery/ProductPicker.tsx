@@ -124,9 +124,10 @@ export function StockAvailabilityHint({
 
   let text = quantity > 0 ? t`${quantity} ${baseUnit} in stock` : t`Out of stock`;
   if (quantity > 0 && inUnits !== null && unitName) {
+    const unitLabel = inUnits === 1 ? unitName : `${unitName}s`;
     text += rest
-      ? ` (= ${inUnits} ${unitName} + ${rest} ${baseUnit})`
-      : ` (= ${inUnits} ${unitName})`;
+      ? ` (= ${inUnits} ${unitLabel} + ${rest} ${baseUnit})`
+      : ` (= ${inUnits} ${unitLabel})`;
   }
   if (tooMany) text += ` — ${t`not enough stock`}`;
 

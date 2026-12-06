@@ -70,7 +70,8 @@ export default function InvoiceDetailPage() {
       const response = await api.get<PaymentRow[]>(
         `/plugin/stationerysales/invoices/${id}/payments/`
       );
-      return response.data;
+      // Defensive guard: a non-array body renders an empty table, not a crash.
+      return Array.isArray(response.data) ? response.data : [];
     },
     enabled: !!id
   });

@@ -44,7 +44,7 @@ export function CustomerReceivablesPanel({
 
   const data = query.data;
 
-  const rows: InvoiceRow[] = (data?.invoices ?? []).map((inv) => ({
+  const rows: InvoiceRow[] = (Array.isArray(data?.invoices) ? data.invoices : []).map((inv) => ({
     id: inv.id,
     reference: inv.reference,
     customer_id: customerId,

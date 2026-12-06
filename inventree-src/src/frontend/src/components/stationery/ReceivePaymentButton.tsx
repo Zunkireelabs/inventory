@@ -50,7 +50,8 @@ export default function ReceivePaymentButton({
       const response = await api.get(
         `/plugin/stationerysales/customers/${customerId}/receivables/`
       );
-      return response.data.invoices as {
+      const invoices = response.data?.invoices;
+      return (Array.isArray(invoices) ? invoices : []) as {
         id: number;
         reference: string;
         outstanding: string;

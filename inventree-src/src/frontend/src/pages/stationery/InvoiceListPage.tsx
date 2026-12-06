@@ -14,7 +14,8 @@ export default function InvoiceListPage() {
       const response = await api.get<InvoiceRow[]>(
         '/plugin/stationerysales/invoices/'
       );
-      return response.data;
+      // Defensive guard: a non-array body renders an empty table, not a crash.
+      return Array.isArray(response.data) ? response.data : [];
     }
   });
 
