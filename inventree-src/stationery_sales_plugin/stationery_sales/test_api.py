@@ -10,7 +10,7 @@ from company.models import Company
 from part.models import Part
 from stock.models import StockItem
 
-from .models import Invoice, PartSaleUnit, SaleTypeMovement
+from .models import Invoice, PartSaleUnit, Payment, SaleTypeMovement
 
 User = get_user_model()
 
@@ -137,7 +137,7 @@ class RecordSaleApiTest(APITestCase):
             {
                 'stock_item_id': self.stock_item.pk,
                 'sale_type': 'b2c_cash',
-                'quantity': '2',
+                'quantity': '1',
                 'unit_value': '30.00',
                 'sale_unit_id': unit.pk,
             },
@@ -145,11 +145,11 @@ class RecordSaleApiTest(APITestCase):
         )
         self.assertEqual(response.status_code, 201, response.content)
         self.stock_item.refresh_from_db()
-        self.assertEqual(self.stock_item.quantity, 8)  # 10 - (2 * 6)
+        self.assertEqual(self.stock_item.quantity, 4)  # 10 - (1 * 6)
         movement = SaleTypeMovement.objects.get(id=response.data['id'])
-        self.assertEqual(movement.quantity, Decimal('12'))
+        self.assertEqual(movement.quantity, Decimal('6'))
         self.assertEqual(movement.unit_value, Decimal('5.00'))  # 30.00 / 6
-        self.assertEqual(movement.total_value, Decimal('60.00'))
+        self.assertEqual(movement.total_value, Decimal('30.00'))
 
     def test_unit_price_is_only_a_default_cashier_value_wins(self):
         unit = PartSaleUnit.objects.create(
@@ -586,6 +586,10 @@ class CustomerReceivablesApiTest(APITestCase):
         self.paid = Invoice.objects.create(
             customer=self.customer, due_date=timezone.localdate(), total=Decimal('100'),
             created_by=self.user, status=Invoice.Status.PAID,
+        )
+        Payment.objects.create(
+            invoice=self.paid, amount=Decimal('100'), method=Payment.Method.CASH,
+            recorded_by=self.user,
         )
         self.unpaid = Invoice.objects.create(
             customer=self.customer, due_date=timezone.localdate(), total=Decimal('300'),
