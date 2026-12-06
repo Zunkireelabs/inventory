@@ -205,16 +205,23 @@ class PurchaseApiTest(APITestCase):
 
         from django.utils import timezone
 
+        # one day of slack: the shop (UTC+5:45) can be a day ahead of a UTC server
         tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
         response = self.post([self.line()], date=tomorrow)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(Purchase.objects.count(), 1)
+
+        too_far = (timezone.localdate() + timedelta(days=2)).isoformat()
+        response = self.post([self.line()], date=too_far)
         self.assertEqual(response.status_code, 400)
         self.assertIn('future', response.data['detail'])
-        self.nothing_saved()
+        self.assertEqual(Purchase.objects.count(), 1)  # nothing new saved
+        self.assertEqual(StockItem.objects.count(), 1)
 
         past = (timezone.localdate() - timedelta(days=10)).isoformat()
         response = self.post([self.line()], date=past)
         self.assertEqual(response.status_code, 201, response.content)
-        self.assertEqual(Purchase.objects.get().date.isoformat(), past)
+        self.assertEqual(Purchase.objects.filter(date=past).count(), 1)
 
     def test_too_large_numbers_rejected(self):
         response = self.post([self.line(cost_per_unit='1' + '0' * 20)])

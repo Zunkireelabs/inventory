@@ -7,7 +7,7 @@ that callers can extend the same transaction to cover invoice creation.
 
 from stock.status_codes import StockHistoryCode
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -185,7 +185,10 @@ def create_purchase(*, user, data):
             purchase_date = date.fromisoformat(str(raw_date)[:10])
         except ValueError:
             raise PurchaseValidationError('date must be YYYY-MM-DD')
-        if purchase_date > timezone.localdate():
+        # The server runs on UTC (no INVENTREE_TIMEZONE) while the shop is ahead of
+        # it (Nepal is UTC+5:45), so the shop's "today" can be one day past the
+        # server's date in the early morning. Allow one day of slack.
+        if purchase_date > timezone.localdate() + timedelta(days=1):
             raise PurchaseValidationError('date cannot be in the future')
     else:
         purchase_date = timezone.localdate()
