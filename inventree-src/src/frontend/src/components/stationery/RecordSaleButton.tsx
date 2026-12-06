@@ -456,9 +456,11 @@ export default function RecordSaleButton({
                     line.costPerBaseUnit !== null &&
                     typeof line.unitValue === 'number' &&
                     line.unitValue > 0 &&
-                    line.unitValue < line.costPerBaseUnit * line.unitFactor && (
+                    line.unitValue <
+                      Math.round(line.costPerBaseUnit * line.unitFactor * 100) /
+                        100 && (
                       <Text size='xs' c='red'>
-                        {t`Below cost: this unit costs ${line.costPerBaseUnit * line.unitFactor}`}
+                        {t`Below cost: this unit costs ${Math.round(line.costPerBaseUnit * line.unitFactor * 100) / 100}`}
                       </Text>
                     )}
                   {index < lines.length - 1 && <Divider variant='dashed' />}
