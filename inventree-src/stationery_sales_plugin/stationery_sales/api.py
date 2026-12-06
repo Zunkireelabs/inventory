@@ -70,6 +70,43 @@ def _parse_date_range(params):
     return date_from, date_to, None
 
 
+def _parse_backdate(request):
+    """Read the superuser-only `sale_date` / `reduce_stock` options.
+
+    Returns (sale_date, reduce_stock, error_response). Anyone but a superuser
+    who sends a sale_date, or reduce_stock=false, gets 403 and nothing is
+    saved. sale_date may be at most one day after the server's date (the
+    server runs on UTC while the shop is ahead of it); there is no lower
+    limit.
+    """
+    data = request.data
+    raw_date = data.get('sale_date')
+    raw_reduce = data.get('reduce_stock', True)
+    reduce_stock = not (
+        raw_reduce is False or str(raw_reduce).strip().lower() in ('false', '0', 'no')
+    )
+
+    if (raw_date or not reduce_stock) and not request.user.is_superuser:
+        return None, True, Response(
+            {'detail': 'Only a superuser can backdate a sale or skip the stock change'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    sale_date = None
+    if raw_date:
+        try:
+            sale_date = date.fromisoformat(str(raw_date)[:10])
+        except ValueError:
+            return None, True, Response(
+                {'detail': 'sale_date must be YYYY-MM-DD'}, status=status.HTTP_400_BAD_REQUEST
+            )
+        if sale_date > timezone.localdate() + timedelta(days=1):
+            return None, True, Response(
+                {'detail': 'sale_date cannot be in the future'}, status=status.HTTP_400_BAD_REQUEST
+            )
+    return sale_date, reduce_stock, None
+
+
 class RecordSaleView(APIView):
     """POST body: stock_item_id, sale_type, quantity, unit_value (optional,
     default 0), customer_id (required for b2b_credit), notes (optional).
@@ -79,6 +116,10 @@ class RecordSaleView(APIView):
 
     def post(self, request):
         data = request.data
+
+        sale_date, reduce_stock, error = _parse_backdate(request)
+        if error:
+            return error
 
         try:
             stock_item = StockItem.objects.get(pk=data.get('stock_item_id'))
@@ -135,7 +176,7 @@ class RecordSaleView(APIView):
             except (Company.DoesNotExist, ValueError, TypeError):
                 return Response({'detail': 'Invalid customer_id'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if sale_type in OUTBOUND_TYPES and stock_item.quantity < quantity:
+        if reduce_stock and sale_type in OUTBOUND_TYPES and stock_item.quantity < quantity:
             return Response(
                 {'detail': 'Insufficient stock for this movement'}, status=status.HTTP_400_BAD_REQUEST
             )
@@ -150,6 +191,8 @@ class RecordSaleView(APIView):
                     customer=customer,
                     user=request.user,
                     notes=data.get('notes', ''),
+                    sale_date=sale_date,
+                    reduce_stock=reduce_stock,
                 )
         except SaleRecordingError:
             return Response({'detail': 'Stock update failed'}, status=status.HTTP_400_BAD_REQUEST)
@@ -160,7 +203,7 @@ class RecordSaleView(APIView):
 DEFAULT_DUE_DAYS = 30
 
 
-def _parse_line_items(raw_items):
+def _parse_line_items(raw_items, check_stock=True):
     """Validate and parse the `items` array shared by RecordB2BSaleView.
 
     Returns (parsed_items, error_response). parsed_items is a list of dicts
@@ -209,7 +252,7 @@ def _parse_line_items(raw_items):
         except InvalidSaleUnitError as exc:
             return None, Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        if stock_item.quantity < quantity:
+        if check_stock and stock_item.quantity < quantity:
             return None, Response(
                 {'detail': f'Insufficient stock for {stock_item.part.name}'},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -241,7 +284,11 @@ class RecordB2BSaleView(APIView):
     def post(self, request):
         data = request.data
 
-        items, error = _parse_line_items(data.get('items'))
+        sale_date, reduce_stock, error = _parse_backdate(request)
+        if error:
+            return error
+
+        items, error = _parse_line_items(data.get('items'), check_stock=reduce_stock)
         if error:
             return error
 
@@ -260,7 +307,7 @@ class RecordB2BSaleView(APIView):
             except ValueError:
                 return Response({'detail': 'Invalid due_date'}, status=status.HTTP_400_BAD_REQUEST)
         else:
-            due_date = timezone.localdate() + timedelta(days=DEFAULT_DUE_DAYS)
+            due_date = (sale_date or timezone.localdate()) + timedelta(days=DEFAULT_DUE_DAYS)
 
         notes = data.get('notes', '')
 
@@ -275,11 +322,14 @@ class RecordB2BSaleView(APIView):
                         customer=customer,
                         user=request.user,
                         notes=notes,
+                        sale_date=sale_date,
+                        reduce_stock=reduce_stock,
                     )
                     for item in items
                 ]
                 invoice = Invoice.objects.create(
                     customer=customer,
+                    **({'invoice_date': sale_date} if sale_date else {}),
                     due_date=due_date,
                     total=sum((m.total_value for m in movements), Decimal('0')),
                     created_by=request.user,
@@ -663,7 +713,8 @@ class SalesSummaryReportView(APIView):
     """GET: aggregate sales totals (b2b_credit/b2c_cash/b2c_online only —
     gift/restock/correction are never sales) over an optional date range.
 
-    Date filtering is on SaleTypeMovement.created_at (the sale event date).
+    Date filtering is on the sale's effective date: sale_date for a backdated
+    sale, otherwise the day it was recorded (created_at).
     'transaction_value' is the booked value at time of sale for all three
     types. 'collected_value' is how much has actually been paid, as of now:
     equal to transaction_value for b2c_cash/b2c_online (no Invoice/Payment
@@ -679,11 +730,13 @@ class SalesSummaryReportView(APIView):
         if error:
             return error
 
-        movements = SaleTypeMovement.objects.filter(sale_type__in=SALES_REPORT_TYPES)
+        movements = SaleTypeMovement.objects.with_effective_date().filter(
+            sale_type__in=SALES_REPORT_TYPES
+        )
         if date_from:
-            movements = movements.filter(created_at__date__gte=date_from)
+            movements = movements.filter(effective_date__gte=date_from)
         if date_to:
-            movements = movements.filter(created_at__date__lte=date_to)
+            movements = movements.filter(effective_date__lte=date_to)
 
         by_type = {
             row['sale_type']: row
@@ -824,7 +877,7 @@ class ReceivablesSummaryReportView(APIView):
 
 class GiftSummaryReportView(APIView):
     """GET: gift movement totals + per-part breakdown over an optional date
-    range, filtered on SaleTypeMovement.created_at. Valuation always comes
+    range, filtered on the sale's effective date (sale_date, else created_at). Valuation always comes
     from the immutable unit_value/total_value snapshot on each movement —
     never from current Part/StockItem pricing.
     """
@@ -836,11 +889,13 @@ class GiftSummaryReportView(APIView):
         if error:
             return error
 
-        movements = SaleTypeMovement.objects.filter(sale_type=SaleTypeMovement.SaleType.GIFT)
+        movements = SaleTypeMovement.objects.with_effective_date().filter(
+            sale_type=SaleTypeMovement.SaleType.GIFT
+        )
         if date_from:
-            movements = movements.filter(created_at__date__gte=date_from)
+            movements = movements.filter(effective_date__gte=date_from)
         if date_to:
-            movements = movements.filter(created_at__date__lte=date_to)
+            movements = movements.filter(effective_date__lte=date_to)
 
         totals = movements.aggregate(count=Count('id'), qty=Sum('quantity'), value=Sum('total_value'))
 
@@ -877,8 +932,9 @@ class MovementListView(APIView):
     backend feed for the future Sales History screen. Covers all 6 sale
     types (unlike the Invoice list, which only ever exists for b2b_credit).
 
-    Query params: date_from, date_to (ISO date, filtered on created_at —
-    the movement date, same semantics as the reporting endpoints),
+    Query params: date_from, date_to (ISO date, filtered on the effective
+    sale date: sale_date for a backdated sale, else created_at — same
+    semantics as the reporting endpoints),
     sale_type (comma-separated, e.g. 'gift,restock'), customer (customer_id
     exact match), limit/offset (pagination — see plan doc for why this
     endpoint paginates when the other plugin list endpoints don't).
@@ -889,7 +945,7 @@ class MovementListView(APIView):
     def get(self, request):
         params = request.query_params
 
-        movements = SaleTypeMovement.objects.select_related(
+        movements = SaleTypeMovement.objects.with_effective_date().select_related(
             'part', 'customer', 'created_by', 'invoice_line__invoice'
         )
 
@@ -899,7 +955,7 @@ class MovementListView(APIView):
                 date_from = date.fromisoformat(date_from_raw)
             except ValueError:
                 return Response({'detail': 'Invalid date_from'}, status=status.HTTP_400_BAD_REQUEST)
-            movements = movements.filter(created_at__date__gte=date_from)
+            movements = movements.filter(effective_date__gte=date_from)
 
         date_to_raw = params.get('date_to')
         if date_to_raw:
@@ -907,7 +963,7 @@ class MovementListView(APIView):
                 date_to = date.fromisoformat(date_to_raw)
             except ValueError:
                 return Response({'detail': 'Invalid date_to'}, status=status.HTTP_400_BAD_REQUEST)
-            movements = movements.filter(created_at__date__lte=date_to)
+            movements = movements.filter(effective_date__lte=date_to)
 
         sale_type_raw = params.get('sale_type')
         if sale_type_raw:
@@ -960,6 +1016,8 @@ class MovementListView(APIView):
             results.append({
                 'id': movement.id,
                 'created_at': movement.created_at.isoformat(),
+                'sale_date': movement.effective_date.isoformat(),
+                'backdated': movement.is_backdated,
                 'sale_type': movement.sale_type,
                 'part_id': movement.part_id,
                 'part_name': movement.part.name,

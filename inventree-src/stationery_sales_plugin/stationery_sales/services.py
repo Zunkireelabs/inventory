@@ -71,7 +71,18 @@ class SaleRecordingError(Exception):
     """
 
 
-def record_sale_movement(*, stock_item, sale_type, quantity, unit_value, customer, user, notes=''):
+def record_sale_movement(
+    *,
+    stock_item,
+    sale_type,
+    quantity,
+    unit_value,
+    customer,
+    user,
+    notes='',
+    sale_date=None,
+    reduce_stock=True,
+):
     """Mutate stock and create the corresponding SaleTypeMovement row.
 
     Caller is responsible for: validating sale_type is a known value,
@@ -81,7 +92,17 @@ def record_sale_movement(*, stock_item, sale_type, quantity, unit_value, custome
     """
     tracking_code = TRACKING_CODE_BY_SALE_TYPE[sale_type]
 
-    if sale_type in OUTBOUND_TYPES:
+    if sale_date is not None:
+        tag = f'Backdated sale ({sale_date.isoformat()})'
+        if not reduce_stock:
+            tag += ', stock not reduced'
+        notes = f'{notes} {tag}'.strip()
+
+    if not reduce_stock:
+        # Backdated sale already reflected in the stock count: record it
+        # without moving stock, with a tracking entry that changes nothing.
+        ok = True
+    elif sale_type in OUTBOUND_TYPES:
         ok = stock_item.take_stock(
             quantity,
             user,
@@ -95,7 +116,14 @@ def record_sale_movement(*, stock_item, sale_type, quantity, unit_value, custome
     if not ok:
         raise SaleRecordingError('Stock update failed')
 
-    if sale_type in OUTBOUND_TYPES:
+    if not reduce_stock:
+        tracking_entry = stock_item.add_tracking_entry(
+            tracking_code,
+            user,
+            notes=notes,
+            deltas={'quantity': float(stock_item.quantity)},
+        )
+    elif sale_type in OUTBOUND_TYPES:
         tracking_entry = stock_item.add_tracking_entry(
             tracking_code,
             user,
@@ -118,6 +146,7 @@ def record_sale_movement(*, stock_item, sale_type, quantity, unit_value, custome
         customer=customer,
         notes=notes,
         created_by=user,
+        sale_date=sale_date,
     )
 
 

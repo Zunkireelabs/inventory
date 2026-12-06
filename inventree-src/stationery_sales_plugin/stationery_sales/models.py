@@ -8,11 +8,23 @@ import InvenTree.models
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import F
+from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from InvenTree.helpers import pui_url
 
 from .validators import generate_next_invoice_reference, validate_invoice_reference
+
+
+class SaleTypeMovementQuerySet(models.QuerySet):
+    def with_effective_date(self):
+        """Annotate `effective_date`: the day the sale happened. A backdated sale
+        uses its sale_date; every other row uses the day it was recorded.
+        """
+        return self.annotate(
+            effective_date=Coalesce(F('sale_date'), TruncDate('created_at'))
+        )
 
 
 class SaleTypeMovement(models.Model):
@@ -48,9 +60,23 @@ class SaleTypeMovement(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+'
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # The day the sale really happened, only set for backdated sales (entered
+    # by a superuser). NULL means "the day it was recorded" (created_at).
+    sale_date = models.DateField(null=True, blank=True)
+
+    objects = SaleTypeMovementQuerySet.as_manager()
 
     class Meta:
         ordering = ['-created_at']
+
+    @property
+    def is_backdated(self):
+        if self.sale_date is None:
+            return False
+        recorded = self.created_at
+        if timezone.is_aware(recorded):
+            recorded = timezone.localtime(recorded)
+        return self.sale_date != recorded.date()
 
     def __str__(self):
         return f'{self.get_sale_type_display()} — {self.part} x{self.quantity}'
