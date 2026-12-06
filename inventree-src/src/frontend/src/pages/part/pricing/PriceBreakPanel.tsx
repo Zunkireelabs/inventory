@@ -18,6 +18,7 @@ import type { TableColumn } from '@lib/types/Tables';
 import { tooltipFormatter } from '../../../components/charts/tooltipFormatter';
 import { InvenTreeTable } from '../../../components/tables/InvenTreeTable';
 import { formatCurrency } from '../../../defaults/formatters';
+import { STATIONERY_PRICE_BREAKS_READ_ONLY } from '../../../defaults/stationeryHidden';
 import {
   useCreateApiFormModal,
   useDeleteApiFormModal,
@@ -112,7 +113,9 @@ export default function PriceBreakPanel({
         onClick={() => {
           newPriceBreak.open();
         }}
-        hidden={!user.hasAddRole(UserRoles.part)}
+        hidden={
+          STATIONERY_PRICE_BREAKS_READ_ONLY || !user.hasAddRole(UserRoles.part)
+        }
       />
     ];
   }, [user]);
@@ -121,14 +124,16 @@ export default function PriceBreakPanel({
     (record: any): RowAction[] => {
       return [
         RowEditAction({
-          hidden: !user.hasChangeRole(UserRoles.part),
+          hidden:
+            STATIONERY_PRICE_BREAKS_READ_ONLY || !user.hasChangeRole(UserRoles.part),
           onClick: () => {
             setSelectedPriceBreak(record.pk);
             editPriceBreak.open();
           }
         }),
         RowDeleteAction({
-          hidden: !user.hasDeleteRole(UserRoles.part),
+          hidden:
+            STATIONERY_PRICE_BREAKS_READ_ONLY || !user.hasDeleteRole(UserRoles.part),
           onClick: () => {
             setSelectedPriceBreak(record.pk);
             deletePriceBreak.open();

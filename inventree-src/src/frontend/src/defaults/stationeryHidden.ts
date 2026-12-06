@@ -115,3 +115,12 @@ export function filterPartDetailFields<T extends { name?: string }>(
     (f) => !f.name || STATIONERY_VISIBLE_PART_FIELDS.includes(f.name)
   );
 }
+
+/**
+ * Product Pricing tab: the sale and internal price-break tables are read-only
+ * (no add / edit / delete). The shop's selling price is the quantity-1 break,
+ * managed by the Selling units card and purchase entry; extra quantity breaks
+ * have no effect in New Sale, and deleting the quantity-1 break would wipe a
+ * product's price. The tables and chart stay visible.
+ */
+export const STATIONERY_PRICE_BREAKS_READ_ONLY = STATIONERY_HIDING_ENABLED;
