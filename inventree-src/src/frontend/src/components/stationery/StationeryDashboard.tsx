@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import {
   Alert,
   Anchor,
+  Button,
   Card,
   Group,
   Progress,
@@ -14,7 +15,8 @@ import {
   IconAlertTriangle,
   IconCash,
   IconCoin,
-  IconPackages
+  IconPackages,
+  IconShoppingCartPlus
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -26,7 +28,6 @@ import { MetricCard } from './MetricCard';
 import ReceivePaymentButton from './ReceivePaymentButton';
 import RecordSaleButton from './RecordSaleButton';
 import { RecentTransactionRow, type RecentTransaction } from './RecentTransactionRow';
-import RestockButton from './RestockButton';
 
 const TYPE_COLOR: Record<string, string> = {
   b2b_credit: 'blue',
@@ -110,7 +111,15 @@ export default function StationeryDashboard() {
           }}
         />
         <ReceivePaymentButton fullWidth />
-        <RestockButton fullWidth />
+        <Button
+          variant='light'
+          size='md'
+          fullWidth
+          leftSection={<IconShoppingCartPlus size={18} />}
+          onClick={() => navigate('/purchasing/index/new-purchase')}
+        >
+          {t`New Purchase`}
+        </Button>
       </SimpleGrid>
 
       {/* Headline metrics */}
