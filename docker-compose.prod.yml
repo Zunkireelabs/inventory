@@ -8,6 +8,11 @@ services:
     restart: unless-stopped
     env_file:
       - .env.local
+    # Server clock for "today" in dates and reports. The shop is UTC+5:45 and the
+    # server would default to UTC, so between 00:00 and 05:45 shop time the app's
+    # "today" was a day behind. Overrides any INVENTREE_TIMEZONE in .env.local.
+    environment:
+      INVENTREE_TIMEZONE: "Asia/Kathmandu"
     volumes:
       - inventory_data:/home/inventree/data
     networks:
@@ -41,6 +46,11 @@ services:
         condition: service_healthy
     env_file:
       - .env.local
+    # Server clock for "today" in dates and reports. The shop is UTC+5:45 and the
+    # server would default to UTC, so between 00:00 and 05:45 shop time the app's
+    # "today" was a day behind. Overrides any INVENTREE_TIMEZONE in .env.local.
+    environment:
+      INVENTREE_TIMEZONE: "Asia/Kathmandu"
     volumes:
       - inventory_data:/home/inventree/data
     networks:
