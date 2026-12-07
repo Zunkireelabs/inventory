@@ -13,6 +13,10 @@ services:
     # "today" was a day behind. Overrides any INVENTREE_TIMEZONE in .env.local.
     environment:
       INVENTREE_TIMEZONE: "Asia/Kathmandu"
+      # Let phones use the web UI (the default blocks screens under 425 px with a
+      # "Mobile viewport detected" notice). The phone bottom bar needs this.
+      # Overrides any INVENTREE_FRONTEND_SETTINGS in .env.local.
+      INVENTREE_FRONTEND_SETTINGS: '{"mobile_mode": "allow-always"}'
     volumes:
       - inventory_data:/home/inventree/data
     networks:
