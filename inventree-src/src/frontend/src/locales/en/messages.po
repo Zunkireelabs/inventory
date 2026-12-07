@@ -403,6 +403,82 @@ msgstr "Cancel backdating"
 msgid "Backdate this sale"
 msgstr "Backdate this sale"
 
+#: src/components/stationery/TransferStock.tsx:149
+msgid "Must be a whole number of pieces"
+msgstr "Must be a whole number of pieces"
+
+#: src/components/stationery/TransferStock.tsx:150
+msgid "More than available"
+msgstr "More than available"
+
+#. placeholder {0}: lines.length
+#. placeholder {1}: String(formatQty(totalPieces))
+#: src/components/stationery/TransferStock.tsx:184
+msgid "Transferred {0} line(s), {1} pieces moved."
+msgstr "Transferred {0} line(s), {1} pieces moved."
+
+#: src/components/stationery/TransferStock.tsx:196
+msgid "Could not transfer the stock. Nothing was moved."
+msgstr "Could not transfer the stock. Nothing was moved."
+
+#: src/components/stationery/TransferStock.tsx:211
+msgid "Move stock between locations. You pick the unit; stock moves in pieces."
+msgstr "Move stock between locations. You pick the unit; stock moves in pieces."
+
+#: src/components/stationery/TransferStock.tsx:221
+msgid "Not transferred"
+msgstr "Not transferred"
+
+#: src/components/stationery/TransferStock.tsx:228
+msgid "From location"
+msgstr "From location"
+
+#: src/components/stationery/TransferStock.tsx:238
+msgid "To location"
+msgstr "To location"
+
+#: src/components/stationery/TransferStock.tsx:247
+msgid "From and To must be different"
+msgstr "From and To must be different"
+
+#: src/components/stationery/TransferStock.tsx:255
+msgid "e.g. Weekly refill"
+msgstr "e.g. Weekly refill"
+
+#: src/components/stationery/TransferStock.tsx:263
+msgid "There is no stock in this location."
+msgstr "There is no stock in this location."
+
+#: src/components/stationery/TransferStock.tsx:287
+msgid "Choose From first"
+msgstr "Choose From first"
+
+#: src/components/stationery/TransferStock.tsx:344
+msgid "Not a whole number of pieces"
+msgstr "Not a whole number of pieces"
+
+#. placeholder {0}: String(formatQty(d.available))
+#. placeholder {1}: d.demand > d.pieces ? ' (shared with other lines)' : ''
+#: src/components/stationery/TransferStock.tsx:346
+msgid "Only {0} pcs available{1}"
+msgstr "Only {0} pcs available{1}"
+
+#. placeholder {0}: String(formatQty(d.pieces))
+#. placeholder {1}: String(formatQty(d.available - d.demand))
+#: src/components/stationery/TransferStock.tsx:349
+msgid "Moves {0} pcs, leaves {1} pcs"
+msgstr "Moves {0} pcs, leaves {1} pcs"
+
+#: src/components/stationery/TransferStock.tsx:378
+msgid "Transfer stock"
+msgstr "Transfer stock"
+
+#. placeholder {0}: lines.length
+#. placeholder {1}: String(formatQty(totalPieces))
+#: src/components/stationery/TransferStock.tsx:371
+msgid "{0} line(s) · {1} pcs"
+msgstr "{0} line(s) · {1} pcs"
+
 #~ msgid "An error occurred while rendering this component. Refer to the console for more information."
 #~ msgstr "An error occurred while rendering this component. Refer to the console for more information."
 

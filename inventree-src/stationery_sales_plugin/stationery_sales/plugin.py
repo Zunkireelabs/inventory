@@ -69,6 +69,12 @@ class StationerySalesPlugin(ScheduleMixin, SettingsMixin, AppMixin, UrlsMixin, I
             return PurchaseListView.as_view()(request, *args, **kwargs)
 
         @csrf_exempt
+        def transfer_stock_view(request, *args, **kwargs):
+            from stationery_sales.api import TransferStockView
+
+            return TransferStockView.as_view()(request, *args, **kwargs)
+
+        @csrf_exempt
         def purchase_detail_view(request, *args, **kwargs):
             from stationery_sales.api import PurchaseDetailView
 
@@ -143,6 +149,7 @@ class StationerySalesPlugin(ScheduleMixin, SettingsMixin, AppMixin, UrlsMixin, I
         return [
             path('record-sale/', record_sale_view, name='record-sale'),
             path('record-b2b-sale/', record_b2b_sale_view, name='record-b2b-sale'),
+            path('transfers/', transfer_stock_view, name='transfer-stock'),
             path('purchases/', purchase_list_view, name='purchase-list'),
             path('purchases/<int:pk>/', purchase_detail_view, name='purchase-detail'),
             path('sale-units/', part_sale_unit_list_view, name='sale-unit-list'),

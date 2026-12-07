@@ -1093,6 +1093,55 @@ class PurchaseListView(APIView):
         return Response(_serialize_purchase(purchase, with_lines=True), status=status.HTTP_201_CREATED)
 
 
+def _fmt_qty(number):
+    text = f'{Decimal(number):f}'
+    return text.rstrip('0').rstrip('.') if '.' in text else text
+
+
+class TransferStockView(APIView):
+    """GET ?location_id=N: products held at that location with the pieces
+    available and their units (for the Transfer Stock screen).
+    POST: move stock between two locations (see services.transfer_stock).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from django.db.models import Sum
+        from stock.models import StockItem, StockLocation
+
+        try:
+            location = StockLocation.objects.get(pk=request.query_params.get('location_id'))
+        except (StockLocation.DoesNotExist, ValueError, TypeError):
+            return Response({'detail': 'location_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        rows = (
+            StockItem.objects.filter(StockItem.IN_STOCK_FILTER, location=location, quantity__gt=0)
+            .values('part', 'part__name', 'part__units')
+            .annotate(available=Sum('quantity'))
+            .order_by('part__name')
+        )
+        part_ids = [r['part'] for r in rows]
+        units = {}
+        for u in PartSaleUnit.objects.filter(part_id__in=part_ids).order_by('conversion_factor'):
+            units.setdefault(u.part_id, []).append(
+                {'id': u.pk, 'name': u.name, 'conversion_factor': _fmt_qty(u.conversion_factor)}
+            )
+        return Response([
+            {'part_id': r['part'], 'name': r['part__name'], 'base_unit': r['part__units'] or 'pcs',
+             'available': _fmt_qty(r['available']), 'sale_units': units.get(r['part'], [])}
+            for r in rows
+        ])
+
+    def post(self, request):
+        from .services import TransferError, transfer_stock
+
+        try:
+            moved = transfer_stock(user=request.user, data=request.data)
+        except TransferError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'moved': moved, 'line_count': len(moved)}, status=status.HTTP_201_CREATED)
+
+
 class PurchaseDetailView(APIView):
     """GET: one purchase with its lines (view only)."""
 

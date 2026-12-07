@@ -1,3 +1,4 @@
+import TransferStock from '../../components/stationery/TransferStock';
 import { filterPanels } from '../../defaults/stationeryHidden';
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
@@ -10,6 +11,7 @@ import type { PanelType } from '@lib/types/Panel';
 import { t } from '@lingui/core/macro';
 import { Skeleton, Stack } from '@mantine/core';
 import {
+  IconArrowsExchange,
   IconCalendar,
   IconInfoCircle,
   IconListDetails,
@@ -153,6 +155,12 @@ export default function Stock() {
           }
         ]
       }),
+      {
+        name: 'transfer-stock',
+        label: t`Transfer Stock`,
+        icon: <IconArrowsExchange />,
+        content: <TransferStock defaultFrom={id ?? null} />
+      },
       {
         name: 'stock-items',
         label: t`Stock Items`,

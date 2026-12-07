@@ -323,3 +323,115 @@ def create_purchase(*, user, data):
             )
 
     return purchase
+
+
+def _fmt(number):
+    """100.00000 -> '100', 2.50 -> '2.5'"""
+    text = f'{Decimal(number):f}'
+    return text.rstrip('0').rstrip('.') if '.' in text else text
+
+
+class TransferError(Exception):
+    """A transfer request is invalid or cannot be served. Nothing has been moved."""
+
+
+def _in_stock_items(part, location):
+    """Items of this part held exactly at this location, oldest first."""
+    from stock.models import StockItem
+
+    return list(
+        StockItem.objects.filter(StockItem.IN_STOCK_FILTER, part=part, location=location, quantity__gt=0)
+        .order_by('pk')
+    )
+
+
+def available_pieces(part, location):
+    return sum((item.quantity for item in _in_stock_items(part, location)), Decimal('0'))
+
+
+def transfer_stock(*, user, data):
+    """Move stock between two locations, all or nothing.
+
+    data: from_location_id, to_location_id (must differ), note (optional),
+    lines: [{part_id, quantity, sale_unit_id (null = base unit)}].
+
+    Each line is converted to pieces (quantity x the unit's conversion
+    factor); the result must be a whole number of pieces. Lines for the same
+    product are checked together against what the From location holds. Stock
+    is drawn oldest item first, splitting the last item if needed. Everything
+    is validated before anything moves; the moves run in one transaction.
+    Returns a list of {part_id, part_name, unit_name, quantity, pieces}.
+    """
+    from part.models import Part
+    from stock.models import StockLocation
+
+    def get_location(key, label):
+        try:
+            return StockLocation.objects.get(pk=data.get(key))
+        except (StockLocation.DoesNotExist, ValueError, TypeError):
+            raise TransferError(f'{label} location is required and must exist')
+
+    source = get_location('from_location_id', 'From')
+    target = get_location('to_location_id', 'To')
+    if source.pk == target.pk:
+        raise TransferError('From and To locations must be different')
+
+    raw_lines = data.get('lines')
+    if not isinstance(raw_lines, list) or not raw_lines:
+        raise TransferError('Add at least one line')
+
+    parsed = []
+    demand = {}
+    for index, raw in enumerate(raw_lines, start=1):
+        label = f'Line {index}'
+        if not isinstance(raw, dict):
+            raise TransferError(f'{label}: invalid line')
+        try:
+            part = Part.objects.get(pk=raw.get('part_id'))
+        except (Part.DoesNotExist, ValueError, TypeError):
+            raise TransferError(f'{label}: product is required')
+        try:
+            quantity = _dec(raw.get('quantity'), f'{label}: quantity', minimum_exclusive=Decimal('0'))
+        except PurchaseValidationError as exc:
+            raise TransferError(str(exc))
+        sale_unit = None
+        if raw.get('sale_unit_id') not in (None, ''):
+            try:
+                sale_unit = PartSaleUnit.objects.get(pk=raw.get('sale_unit_id'), part=part)
+            except (PartSaleUnit.DoesNotExist, ValueError, TypeError):
+                raise TransferError(f'{label}: unit does not belong to this product')
+        per = sale_unit.conversion_factor if sale_unit else Decimal('1')
+        pieces = quantity * per
+        if pieces != pieces.to_integral_value():
+            raise TransferError(f'{label}: {_fmt(quantity)} {sale_unit.name if sale_unit else "pcs"} is not a whole number of pieces')
+        demand[part.pk] = demand.get(part.pk, Decimal('0')) + pieces
+        parsed.append({'part': part, 'unit_name': sale_unit.name if sale_unit else (part.units or 'pcs'),
+                       'quantity': quantity, 'pieces': pieces, 'label': label})
+
+    for line in parsed:
+        have = available_pieces(line['part'], source)
+        if demand[line['part'].pk] > have:
+            raise TransferError(
+                f"{line['label']}: only {_fmt(have)} pcs of {line['part'].name} in {source.name}, "
+                f"{_fmt(demand[line['part'].pk])} requested"
+            )
+
+    note = str(data.get('note') or '').strip()[:250]
+    notes = f'Transfer to {target.name}' + (f': {note}' if note else '')
+    with transaction.atomic():
+        for line in parsed:
+            remaining = line['pieces']
+            for item in _in_stock_items(line['part'], source):
+                if remaining <= 0:
+                    break
+                take = min(item.quantity, remaining)
+                if not item.move(target, notes, user, quantity=take):
+                    raise TransferError(f"{line['label']}: could not move {line['part'].name}")
+                remaining -= take
+            if remaining > 0:
+                raise TransferError(f"{line['label']}: stock changed while moving, nothing was moved")
+    return [
+        {'part_id': l['part'].pk, 'part_name': l['part'].name, 'unit_name': l['unit_name'],
+         'quantity': _fmt(l['quantity']), 'pieces': _fmt(l['pieces'])}
+        for l in parsed
+    ]

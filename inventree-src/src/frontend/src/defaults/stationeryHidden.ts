@@ -18,7 +18,13 @@ export const STATIONERY_VISIBLE_PANELS: Record<string, string[]> = {
   // Company page, used for customers (and suppliers)
   company: ['details', 'receivables', 'contacts', 'addresses'],
   // Stock location page
-  location: ['details', 'sublocations', 'stock-items', 'transfer-orders'],
+  location: [
+    'details',
+    'sublocations',
+    'stock-items',
+    'transfer-stock',
+    'transfer-orders'
+  ],
   // Stock item page
   stockitem: ['details', 'tracking'],
   // Purchasing index. The first visible panel is the one the page opens on:
