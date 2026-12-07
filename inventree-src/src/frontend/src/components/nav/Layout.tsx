@@ -31,7 +31,9 @@ import {
 } from '../plugins/PluginUIFeature';
 import GlobalPreviewDrawer from '../previews/GlobalPreviewDrawer';
 import { Footer } from './Footer';
+import { useIsPhone } from '../../hooks/UseIsPhone';
 import { Header } from './Header';
+import { MOBILE_BAR_HEIGHT } from './MobileBottomBar';
 
 export const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
   const location = useLocation();
@@ -69,6 +71,7 @@ export default function LayoutComponent() {
     [globalSettings]
   );
 
+  const isPhone = useIsPhone();
   const inventreeContext = useInvenTreeContext();
 
   const defaultActions = getActions(navigate);
@@ -133,6 +136,14 @@ export default function LayoutComponent() {
           </Container>
           <Space h='xl' />
           <Footer />
+          {isPhone && (
+            <div
+              aria-hidden
+              style={{
+                height: `calc(${MOBILE_BAR_HEIGHT}px + env(safe-area-inset-bottom))`
+              }}
+            />
+          )}
           {userSettings.isSet('SHOW_SPOTLIGHT') && (
             <Spotlight
               actions={actions}

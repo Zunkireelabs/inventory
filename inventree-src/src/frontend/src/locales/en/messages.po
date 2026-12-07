@@ -478,6 +478,18 @@ msgstr "Transfer stock"
 #: src/components/stationery/TransferStock.tsx:371
 msgid "{0} line(s) · {1} pcs"
 msgstr "{0} line(s) · {1} pcs"
+#: src/components/nav/MobileBottomBar.tsx:129
+msgid "Main navigation"
+msgstr "Main navigation"
+
+#: src/components/nav/MobileBottomBar.tsx:153
+#: src/components/nav/MobileBottomBar.tsx:165
+msgid "More"
+msgstr "More"
+
+#: src/components/nav/MobileBottomBar.tsx:201
+msgid "Account settings"
+msgstr "Account settings"
 
 #~ msgid "An error occurred while rendering this component. Refer to the console for more information."
 #~ msgstr "An error occurred while rendering this component. Refer to the console for more information."

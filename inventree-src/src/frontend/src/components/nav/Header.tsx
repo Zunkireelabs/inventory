@@ -38,7 +38,9 @@ import {
 import { useUserState } from '../../states/UserState';
 import { ScanButton } from '../buttons/ScanButton';
 import { SpotlightButton } from '../buttons/SpotlightButton';
+import { useIsPhone } from '../../hooks/UseIsPhone';
 import { Alerts, errorCodeLink } from './Alerts';
+import { MobileBottomBar } from './MobileBottomBar';
 import { MainMenu } from './MainMenu';
 import { NavHoverMenu } from './NavHoverMenu';
 import { NavigationDrawer } from './NavigationDrawer';
@@ -79,6 +81,7 @@ export function Header() {
     { open: openNotificationDrawer, close: closeNotificationDrawer }
   ] = useDisclosure(false);
 
+  const isPhone = useIsPhone();
   const { isLoggedIn, user } = useUserState();
   const [notificationCount, setNotificationCount] = useState<number>(0);
   const globalSettings = useGlobalSettingsState();
@@ -175,6 +178,7 @@ export function Header() {
           closeNotificationDrawer();
         }}
       />
+      {isPhone && <MobileBottomBar openNotifications={openNotificationDrawer} />}
       <Container className={classes.layoutHeaderSection} size='100%'>
         <Group justify='space-between'>
           <Group>
@@ -197,7 +201,9 @@ export function Header() {
                 <IconSearch />
               </ActionIcon>
             </Tooltip>
-            {userSettings.isSet('SHOW_SPOTLIGHT') && <SpotlightButton hotkey />}
+            {!isPhone && userSettings.isSet('SHOW_SPOTLIGHT') && (
+              <SpotlightButton hotkey />
+            )}
             {globalSettings.isSet('BARCODE_ENABLE') && <ScanButton hotkey />}
             <Indicator
               radius='lg'
@@ -222,7 +228,8 @@ export function Header() {
           </Group>
         </Group>
       </Container>
-      {showSuperuserAlert &&
+      {!isPhone &&
+        showSuperuserAlert &&
         showElevated &&
         (user?.is_superuser || user?.is_staff) && (
           <Paper p={0} m={5}>
