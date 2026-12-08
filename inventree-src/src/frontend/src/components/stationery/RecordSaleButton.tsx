@@ -36,7 +36,7 @@ import { useUserState } from '../../states/UserState';
 import { CustomerPicker } from './CustomerPicker';
 import { PartSaleUnitPicker } from './PartSaleUnitPicker';
 import { formatMoney } from './format';
-import { ProductPicker, StockAvailabilityHint } from './ProductPicker';
+import { SaleProductPicker, StockAvailabilityHint } from './ProductPicker';
 import { TransactionStatusBadge } from './TransactionStatusBadge';
 import { TransactionTypeCard } from './TransactionTypeCard';
 
@@ -76,7 +76,6 @@ const TYPE_OPTIONS: {
 
 type LineItem = {
   key: string;
-  stockItemId: number | null;
   stockQty: number | null;
   partName: string | null;
   partId: number | null;
@@ -95,7 +94,6 @@ type LineItem = {
 function newLine(): LineItem {
   return {
     key: Math.random().toString(36).slice(2),
-    stockItemId: null,
     stockQty: null,
     partName: null,
     partId: null,
@@ -110,7 +108,13 @@ function newLine(): LineItem {
   };
 }
 
-type MovementSummary = { partName: string; quantity: string; total: string };
+type MovementSummary = {
+  partName: string;
+  quantity: string;
+  total: string;
+  // where the stock came from, e.g. "Shop 20, Warehouse 5"
+  from: string;
+};
 
 type SuccessState =
   | { kind: 'b2b'; reference: string; total: string; outstanding: string; invoiceId: number }
@@ -174,7 +178,7 @@ export default function RecordSaleButton({
 
   const linesValid = lines.every(
     (l) =>
-      !!l.stockItemId &&
+      !!l.partId &&
       typeof l.quantity === 'number' &&
       l.quantity > 0 &&
       typeof l.unitValue === 'number' &&
@@ -197,7 +201,7 @@ export default function RecordSaleButton({
       if (isB2B) {
         const response = await api.post('/plugin/stationerysales/record-b2b-sale/', {
           items: lines.map((l) => ({
-            stock_item_id: l.stockItemId,
+            part_id: l.partId,
             quantity: l.quantity,
             unit_value: l.unitValue || 0,
             sale_unit_id: l.saleUnitId
@@ -212,8 +216,8 @@ export default function RecordSaleButton({
 
       const summaries: MovementSummary[] = [];
       for (const l of lines) {
-        await api.post('/plugin/stationerysales/record-sale/', {
-          stock_item_id: l.stockItemId,
+        const saleResponse = await api.post('/plugin/stationerysales/record-sale/', {
+          part_id: l.partId,
           sale_type: saleType,
           quantity: l.quantity,
           unit_value: l.unitValue || 0,
@@ -224,7 +228,10 @@ export default function RecordSaleButton({
         summaries.push({
           partName: l.partName ?? '',
           quantity: String(l.quantity),
-          total: String(lineTotal(l))
+          total: String(lineTotal(l)),
+          from: (saleResponse.data.movements ?? [])
+            .map((m: any) => `${m.location} ${Number(m.quantity)}`)
+            .join(', ')
         });
       }
       return { kind: 'movement' as const, summaries };
@@ -319,9 +326,16 @@ export default function RecordSaleButton({
                 </Group>
                 <Stack gap={0} align='center'>
                   {success.lines.map((l, i) => (
-                    <Text key={i} c='dimmed' size='sm'>
-                      {l.partName} × {l.quantity} — {formatMoney(l.total)}
-                    </Text>
+                    <Stack key={i} gap={0} align='center'>
+                      <Text c='dimmed' size='sm'>
+                        {l.partName} × {l.quantity} — {formatMoney(l.total)}
+                      </Text>
+                      {l.from && (
+                        <Text c='dimmed' size='xs'>
+                          {t`Taken from ${l.from}`}
+                        </Text>
+                      )}
+                    </Stack>
                   ))}
                 </Stack>
                 <Text fw={600}>
@@ -395,18 +409,16 @@ export default function RecordSaleButton({
                       </ActionIcon>
                     </Group>
                   )}
-                  <ProductPicker
-                    value={line.stockItemId}
+                  <SaleProductPicker
+                    value={line.partId}
                     onChange={(
-                      stockItemId,
+                      partId,
                       stockQty,
                       partName,
-                      partId,
                       costPerBaseUnit,
                       baseUnit
                     ) =>
                       updateLine(line.key, {
-                        stockItemId,
                         stockQty,
                         partName,
                         partId,

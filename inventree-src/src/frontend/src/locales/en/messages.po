@@ -14605,3 +14605,13 @@ msgstr "Read the docs"
 #: src/views/MobileAppView.tsx:42
 msgid "Ignore and continue to Desktop view"
 msgstr "Ignore and continue to Desktop view"
+
+#: src/components/stationery/ProductPicker.tsx:158
+#: src/components/stationery/ProductPicker.tsx:159
+msgid "{partName} — {total} in stock"
+msgstr "{partName} — {total} in stock"
+
+#. placeholder {0}: l.from
+#: src/components/stationery/RecordSaleButton.tsx:335
+msgid "Taken from {0}"
+msgstr "Taken from {0}"
