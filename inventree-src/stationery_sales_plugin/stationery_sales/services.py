@@ -7,6 +7,7 @@ that callers can extend the same transaction to cover invoice creation.
 
 from stock.status_codes import StockHistoryCode
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -40,7 +41,7 @@ class InvalidSaleUnitError(Exception):
     """
 
 
-def resolve_sale_quantity(*, stock_item, quantity, unit_value, sale_unit_id):
+def resolve_sale_quantity(*, stock_item=None, quantity, unit_value, sale_unit_id, part=None):
     """Convert a cashier-entered (quantity, unit_value) pair into base units
     (Part.units), using the PartSaleUnit the cashier picked.
 
@@ -48,15 +49,16 @@ def resolve_sale_quantity(*, stock_item, quantity, unit_value, sale_unit_id):
     the price per that sale unit (e.g. price per packet). Returns
     (quantity, unit_value) already in base units when sale_unit_id is set,
     so the stock-sufficiency check and record_sale_movement() downstream
-    never need to know a sale unit was involved. Omitting sale_unit_id is a
-    no-op — quantity/unit_value are returned unchanged, exactly today's
+    never need to know a sale unit was involved. Pass `part` instead of
+    `stock_item` when the sale is not tied to one stock item. Omitting
+    sale_unit_id is a no-op — quantity/unit_value are returned unchanged, exactly today's
     base-unit-only behaviour.
     """
     if not sale_unit_id:
         return quantity, unit_value
 
     try:
-        sale_unit = PartSaleUnit.objects.get(pk=sale_unit_id, part=stock_item.part)
+        sale_unit = PartSaleUnit.objects.get(pk=sale_unit_id, part=part or stock_item.part)
     except (PartSaleUnit.DoesNotExist, ValueError, TypeError):
         raise InvalidSaleUnitError('Invalid sale_unit_id for this part')
 
@@ -71,6 +73,10 @@ class SaleRecordingError(Exception):
     """
 
 
+class InsufficientStockError(SaleRecordingError):
+    """The product's stock, all locations together, is less than the sale."""
+
+
 def record_sale_movement(
     *,
     stock_item,
@@ -82,6 +88,7 @@ def record_sale_movement(
     notes='',
     sale_date=None,
     reduce_stock=True,
+    sale_group=None,
 ):
     """Mutate stock and create the corresponding SaleTypeMovement row.
 
@@ -147,7 +154,161 @@ def record_sale_movement(
         notes=notes,
         created_by=user,
         sale_date=sale_date,
+        sale_group=sale_group,
     )
+
+
+# ---------------------------------------------------------------------------
+# Automatic stock pick: sales take stock from the default location first
+# ---------------------------------------------------------------------------
+
+
+def get_default_sale_location():
+    """The StockLocation set in the plugin setting "Default sale location", or
+    None when the setting is blank, invalid, or points at a deleted location.
+    A sale must never fail because of this setting, so every problem means None.
+    """
+    from plugin.models import PluginConfig, PluginSetting
+    from stock.models import StockLocation
+
+    try:
+        config = PluginConfig.objects.filter(key='stationerysales').first()
+        if config is None:
+            return None
+        raw = PluginSetting.get_setting('DEFAULT_SALE_LOCATION', plugin=config, backup_value='')
+        return StockLocation.objects.filter(pk=int(str(raw).strip())).first()
+    except Exception:  # blank, not a number, DB trouble: sell as if unset
+        return None
+
+
+def sale_candidates(part, *, lock=False):
+    """In-stock items of this part that can be sold, in the order a sale takes
+    them: items in the default location (or any shelf below it) first, then
+    the rest; inside each group the biggest stock first, ties by id.
+
+    lock=True must be called inside transaction.atomic(): it row-locks the
+    items (in id order, so two sales cannot deadlock) and the caller must use
+    these instances for the stock change, so a second cashier waits and then
+    sees the reduced quantity.
+    """
+    from stock.models import StockItem
+
+    queryset = StockItem.objects.filter(StockItem.IN_STOCK_FILTER, part=part, quantity__gt=0)
+    if lock:
+        queryset = (
+            StockItem.objects.select_for_update(of=('self',))
+            .filter(StockItem.IN_STOCK_FILTER, part=part, quantity__gt=0)
+            .order_by('pk')
+        )
+    items = list(queryset)
+
+    default = get_default_sale_location()
+    first_group = set()
+    if default is not None:
+        first_group = set(default.get_descendants(include_self=True).values_list('pk', flat=True))
+
+    return sorted(
+        items,
+        key=lambda item: (0 if item.location_id in first_group else 1, -item.quantity, item.pk),
+    )
+
+
+def pick_stock_for_sale(part, quantity, *, lock=False):
+    """Return [(stock_item, take_quantity), ...] covering `quantity` pieces,
+    default location first. Raises SaleRecordingError when all the stock of the
+    part together is short; nothing is changed here.
+    """
+    items = sale_candidates(part, lock=lock)
+    available = sum((item.quantity for item in items), Decimal('0'))
+    if available < quantity:
+        raise InsufficientStockError(f'Insufficient stock for {part.name}')
+
+    picks = []
+    remaining = quantity
+    for item in items:
+        if remaining <= 0:
+            break
+        take = min(item.quantity, remaining)
+        picks.append((item, take))
+        remaining -= take
+    return picks
+
+
+def total_available(part):
+    return sum((item.quantity for item in sale_candidates(part)), Decimal('0'))
+
+
+def sale_cost_per_piece(part):
+    """Cost used for the "below cost" warning: the purchase price of the first
+    item a sale would take from; if that item has no cost, the highest cost
+    among the product's in-stock items; None when no item has a cost.
+    """
+    items = sale_candidates(part)
+    if not items:
+        return None
+
+    def price(item):
+        return item.purchase_price.amount if item.purchase_price is not None else None
+
+    first = price(items[0])
+    if first is not None:
+        return first
+    prices = [p for p in (price(item) for item in items) if p is not None]
+    return max(prices) if prices else None
+
+
+def record_part_sale(
+    *,
+    part,
+    sale_type,
+    quantity,
+    unit_value,
+    customer,
+    user,
+    notes='',
+    sale_date=None,
+    reduce_stock=True,
+):
+    """Record one cashier sale of `quantity` pieces of `part`, taking the stock
+    automatically (see pick_stock_for_sale) and splitting across stock items
+    when needed. One SaleTypeMovement per stock item touched, all sharing one
+    sale_group. Must be called inside the caller's transaction.atomic().
+
+    When reduce_stock is False (backdated, stock already counted) no stock
+    moves, so nothing is split: one movement on the first item in pick order.
+    Returns a list of (movement, stock_item) pairs.
+    """
+    group = uuid.uuid4()
+
+    if not reduce_stock:
+        items = sale_candidates(part, lock=True)
+        if not items:
+            from stock.models import StockItem
+
+            fallback = StockItem.objects.filter(part=part).order_by('pk').first()
+            if fallback is None:
+                raise SaleRecordingError(f'No stock record exists for {part.name}')
+            items = [fallback]
+        picks = [(items[0], quantity)]
+    else:
+        picks = pick_stock_for_sale(part, quantity, lock=True)
+
+    results = []
+    for item, take in picks:
+        movement = record_sale_movement(
+            stock_item=item,
+            sale_type=sale_type,
+            quantity=take,
+            unit_value=unit_value,
+            customer=customer,
+            user=user,
+            notes=notes,
+            sale_date=sale_date,
+            reduce_stock=reduce_stock,
+            sale_group=group,
+        )
+        results.append((movement, item))
+    return results
 
 
 class PurchaseValidationError(Exception):

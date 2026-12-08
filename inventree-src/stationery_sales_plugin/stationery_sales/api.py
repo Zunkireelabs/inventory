@@ -7,7 +7,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import CharField, Count, Sum
+from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -27,13 +28,98 @@ from .models import (
 )
 from .services import (
     OUTBOUND_TYPES,
+    InsufficientStockError,
     InvalidSaleUnitError,
     PurchaseValidationError,
     SaleRecordingError,
     create_purchase,
+    record_part_sale,
     record_sale_movement,
     resolve_sale_quantity,
+    total_available,
 )
+
+# A sale that took stock from several stock items has one movement row per
+# item, all sharing a sale_group. Count each sale once: group when there is
+# one, otherwise the row is its own sale. Both sides cast to text because a
+# UUID and an integer cannot be mixed in Coalesce.
+DISTINCT_SALES = Count(
+    Coalesce(Cast('sale_group', CharField()), Cast('id', CharField())), distinct=True
+)
+
+
+def _find_part(raw_id):
+    from part.models import Part
+
+    try:
+        return Part.objects.get(pk=raw_id)
+    except (Part.DoesNotExist, ValueError, TypeError):
+        return None
+
+
+class SaleProductListView(APIView):
+    """GET: products that can be sold now, one row per product (not per stock
+    item), for the New Sale picker.
+
+    Query params: search (name contains), limit (default 20, max 100).
+    Each row: part_id, name, units, total_quantity (all in-stock items added
+    up), breakdown [{location, quantity}] in the order a sale takes the stock
+    (default location first), cost_per_piece (the "below cost" rule: first item
+    the sale takes from, else the highest cost, else null).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from part.models import Part
+
+        from .services import sale_candidates, sale_cost_per_piece
+
+        search = (request.query_params.get('search') or '').strip()
+        try:
+            limit = int(request.query_params.get('limit', 20))
+        except ValueError:
+            return Response({'detail': 'Invalid limit'}, status=status.HTTP_400_BAD_REQUEST)
+        if limit <= 0 or limit > 100:
+            return Response({'detail': 'limit must be between 1 and 100'}, status=status.HTTP_400_BAD_REQUEST)
+
+        in_stock_parts = StockItem.objects.filter(StockItem.IN_STOCK_FILTER, quantity__gt=0).values('part')
+        parts = Part.objects.filter(pk__in=in_stock_parts, active=True)
+        if search:
+            parts = parts.filter(name__icontains=search)
+
+        rows = []
+        for part in parts.order_by('name')[:limit]:
+            items = sale_candidates(part)
+            breakdown = {}
+            for item in items:
+                name = item.location.name if item.location else ''
+                breakdown[name] = breakdown.get(name, Decimal('0')) + item.quantity
+            cost = sale_cost_per_piece(part)
+            rows.append({
+                'part_id': part.pk,
+                'name': part.name,
+                'units': part.units or '',
+                'total_quantity': str(sum((i.quantity for i in items), Decimal('0'))),
+                'breakdown': [{'location': k, 'quantity': str(v)} for k, v in breakdown.items()],
+                'cost_per_piece': str(cost) if cost is not None else None,
+            })
+        return Response(rows)
+
+
+def _describe_movements(pairs):
+    """[(movement, stock_item)] -> the list the API returns, so the screen can
+    say where the stock came from."""
+    return [
+        {
+            'id': movement.id,
+            'stock_item_id': item.pk,
+            'location_id': item.location_id,
+            'location': item.location.name if item.location else '',
+            'quantity': str(movement.quantity),
+        }
+        for movement, item in pairs
+    ]
 
 
 def _parse_date_range(params):
@@ -108,8 +194,15 @@ def _parse_backdate(request):
 
 
 class RecordSaleView(APIView):
-    """POST body: stock_item_id, sale_type, quantity, unit_value (optional,
-    default 0), customer_id (required for b2b_credit), notes (optional).
+    """POST body: stock_item_id OR part_id, sale_type, quantity, unit_value
+    (optional, default 0), customer_id (required for b2b_credit), notes
+    (optional).
+
+    part_id (outbound types only) lets the server pick the stock: the default
+    sale location first, then the rest, splitting across stock items when one
+    item is not enough. stock_item_id keeps working exactly as before (one
+    item). The reply has `id` (first movement), `sale_group` and `movements`
+    (which stock item and location each piece came from).
     """
 
     permission_classes = [IsAuthenticated]
@@ -121,9 +214,24 @@ class RecordSaleView(APIView):
         if error:
             return error
 
-        try:
-            stock_item = StockItem.objects.get(pk=data.get('stock_item_id'))
-        except (StockItem.DoesNotExist, ValueError, TypeError):
+        stock_item = None
+        part = None
+        if data.get('stock_item_id') not in (None, ''):
+            try:
+                stock_item = StockItem.objects.get(pk=data.get('stock_item_id'))
+            except (StockItem.DoesNotExist, ValueError, TypeError):
+                return Response(
+                    {'detail': 'stock_item_id is required and must reference an existing stock item'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        elif data.get('part_id') not in (None, ''):
+            part = _find_part(data.get('part_id'))
+            if part is None:
+                return Response(
+                    {'detail': 'part_id must reference an existing part'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        else:
             return Response(
                 {'detail': 'stock_item_id is required and must reference an existing stock item'},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -132,6 +240,12 @@ class RecordSaleView(APIView):
         sale_type = data.get('sale_type')
         if sale_type not in SaleTypeMovement.SaleType.values:
             return Response({'detail': 'Invalid sale_type'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if part is not None and sale_type not in OUTBOUND_TYPES:
+            return Response(
+                {'detail': 'part_id can only be used for sales and gifts; restock and correction need a stock_item_id'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         try:
             quantity = Decimal(str(data.get('quantity')))
@@ -150,6 +264,7 @@ class RecordSaleView(APIView):
         try:
             quantity, unit_value = resolve_sale_quantity(
                 stock_item=stock_item,
+                part=part,
                 quantity=quantity,
                 unit_value=unit_value,
                 sale_unit_id=data.get('sale_unit_id'),
@@ -176,6 +291,41 @@ class RecordSaleView(APIView):
             except (Company.DoesNotExist, ValueError, TypeError):
                 return Response({'detail': 'Invalid customer_id'}, status=status.HTTP_400_BAD_REQUEST)
 
+        if part is not None:
+            # Fast early answer; the locked check inside the transaction is the real one.
+            if reduce_stock and total_available(part) < quantity:
+                return Response(
+                    {'detail': 'Insufficient stock for this movement'}, status=status.HTTP_400_BAD_REQUEST
+                )
+            try:
+                with transaction.atomic():
+                    pairs = record_part_sale(
+                        part=part,
+                        sale_type=sale_type,
+                        quantity=quantity,
+                        unit_value=unit_value,
+                        customer=customer,
+                        user=request.user,
+                        notes=data.get('notes', ''),
+                        sale_date=sale_date,
+                        reduce_stock=reduce_stock,
+                    )
+            except InsufficientStockError:
+                return Response(
+                    {'detail': 'Insufficient stock for this movement'}, status=status.HTTP_400_BAD_REQUEST
+                )
+            except SaleRecordingError:
+                return Response({'detail': 'Stock update failed'}, status=status.HTTP_400_BAD_REQUEST)
+
+            return Response(
+                {
+                    'id': pairs[0][0].id,
+                    'sale_group': str(pairs[0][0].sale_group),
+                    'movements': _describe_movements(pairs),
+                },
+                status=status.HTTP_201_CREATED,
+            )
+
         if reduce_stock and sale_type in OUTBOUND_TYPES and stock_item.quantity < quantity:
             return Response(
                 {'detail': 'Insufficient stock for this movement'}, status=status.HTTP_400_BAD_REQUEST
@@ -197,7 +347,14 @@ class RecordSaleView(APIView):
         except SaleRecordingError:
             return Response({'detail': 'Stock update failed'}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({'id': movement.id}, status=status.HTTP_201_CREATED)
+        return Response(
+            {
+                'id': movement.id,
+                'sale_group': None,
+                'movements': _describe_movements([(movement, stock_item)]),
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 DEFAULT_DUE_DAYS = 30
@@ -206,8 +363,10 @@ DEFAULT_DUE_DAYS = 30
 def _parse_line_items(raw_items, check_stock=True):
     """Validate and parse the `items` array shared by RecordB2BSaleView.
 
+    Each item names either a stock_item_id (that one stock item is used, as
+    before) or a part_id (the server picks the stock, default location first).
     Returns (parsed_items, error_response). parsed_items is a list of dicts
-    with keys stock_item (StockItem instance), quantity (Decimal),
+    with keys stock_item (StockItem or None), part (Part), quantity (Decimal),
     unit_value (Decimal). error_response is None on success.
     """
     if not isinstance(raw_items, list) or not raw_items:
@@ -216,9 +375,18 @@ def _parse_line_items(raw_items, check_stock=True):
         )
 
     parsed = []
+    demand = {}
     for raw in raw_items:
+        stock_item = None
+        part = None
         try:
-            stock_item = StockItem.objects.get(pk=raw.get('stock_item_id'))
+            if raw.get('stock_item_id') not in (None, ''):
+                stock_item = StockItem.objects.get(pk=raw.get('stock_item_id'))
+                part = stock_item.part
+            else:
+                part = _find_part(raw.get('part_id'))
+                if part is None:
+                    raise ValueError
         except (StockItem.DoesNotExist, ValueError, TypeError, AttributeError):
             return None, Response(
                 {'detail': 'Each item requires a valid stock_item_id'},
@@ -245,6 +413,7 @@ def _parse_line_items(raw_items, check_stock=True):
         try:
             quantity, unit_value = resolve_sale_quantity(
                 stock_item=stock_item,
+                part=part,
                 quantity=quantity,
                 unit_value=unit_value,
                 sale_unit_id=raw.get('sale_unit_id'),
@@ -252,17 +421,30 @@ def _parse_line_items(raw_items, check_stock=True):
         except InvalidSaleUnitError as exc:
             return None, Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        if check_stock and stock_item.quantity < quantity:
+        if check_stock and stock_item is not None and stock_item.quantity < quantity:
             return None, Response(
                 {'detail': f'Insufficient stock for {stock_item.part.name}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if stock_item is None:
+            demand[part.pk] = demand.get(part.pk, Decimal('0')) + quantity
 
         parsed.append({
             'stock_item': stock_item,
+            'part': part,
             'quantity': quantity,
             'unit_value': unit_value,
         })
+
+    if check_stock:
+        # Same product on two lines: check the lines together (fast early answer;
+        # the locked pick inside the transaction is the real one).
+        for item in parsed:
+            if item['stock_item'] is None and total_available(item['part']) < demand[item['part'].pk]:
+                return None, Response(
+                    {'detail': f"Insufficient stock for {item['part'].name}"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
     return parsed, None
 
@@ -313,20 +495,37 @@ class RecordB2BSaleView(APIView):
 
         try:
             with transaction.atomic():
-                movements = [
-                    record_sale_movement(
-                        stock_item=item['stock_item'],
-                        sale_type=SaleTypeMovement.SaleType.B2B_CREDIT,
-                        quantity=item['quantity'],
-                        unit_value=item['unit_value'],
-                        customer=customer,
-                        user=request.user,
-                        notes=notes,
-                        sale_date=sale_date,
-                        reduce_stock=reduce_stock,
-                    )
-                    for item in items
-                ]
+                movements = []
+                for item in items:
+                    if item['stock_item'] is not None:
+                        movements.append(
+                            record_sale_movement(
+                                stock_item=item['stock_item'],
+                                sale_type=SaleTypeMovement.SaleType.B2B_CREDIT,
+                                quantity=item['quantity'],
+                                unit_value=item['unit_value'],
+                                customer=customer,
+                                user=request.user,
+                                notes=notes,
+                                sale_date=sale_date,
+                                reduce_stock=reduce_stock,
+                            )
+                        )
+                    else:
+                        movements.extend(
+                            movement
+                            for movement, _stock in record_part_sale(
+                                part=item['part'],
+                                sale_type=SaleTypeMovement.SaleType.B2B_CREDIT,
+                                quantity=item['quantity'],
+                                unit_value=item['unit_value'],
+                                customer=customer,
+                                user=request.user,
+                                notes=notes,
+                                sale_date=sale_date,
+                                reduce_stock=reduce_stock,
+                            )
+                        )
                 invoice = Invoice.objects.create(
                     customer=customer,
                     **({'invoice_date': sale_date} if sale_date else {}),
@@ -337,6 +536,8 @@ class RecordB2BSaleView(APIView):
                 InvoiceLineItem.objects.bulk_create([
                     InvoiceLineItem(invoice=invoice, sale_type_movement=m) for m in movements
                 ])
+        except InsufficientStockError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except SaleRecordingError:
             return Response({'detail': 'Stock update failed'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -347,7 +548,7 @@ class RecordB2BSaleView(APIView):
                 'total': str(invoice.total),
                 'outstanding': str(invoice.outstanding),
                 'status': invoice.status,
-                'line_count': len(movements),
+                'line_count': len(items),
             },
             status=status.HTTP_201_CREATED,
         )
@@ -653,17 +854,44 @@ class InvoiceDetailView(APIView):
             'status': invoice.status,
             'is_overdue': invoice.is_overdue,
             'aging_bucket': invoice.aging_bucket,
-            'lines': [
-                {
-                    'id': line.id,
-                    'sale_type_movement_id': line.sale_type_movement_id,
-                    'quantity': str(line.quantity),
-                    'unit_price': str(line.unit_price),
-                    'line_total': str(line.line_total),
-                }
-                for line in invoice.lines.all()
-            ],
+            'lines': _group_invoice_lines(invoice.lines.select_related('sale_type_movement__part')),
         })
+
+
+def _group_invoice_lines(lines):
+    """One row per product for display. A split sale has one invoice line per
+    stock item it took from (each keeps its own figures); here they are shown
+    as one row with the quantity and total added up. Older lines, and lines
+    of different sales, stay separate rows.
+    """
+    rows = []
+    by_key = {}
+    for line in lines:
+        movement = line.sale_type_movement
+        key = (movement.sale_group, movement.part_id) if movement.sale_group else None
+        row = by_key.get(key) if key else None
+        if row is None:
+            row = {
+                'id': line.id,
+                'sale_type_movement_id': line.sale_type_movement_id,
+                'sale_type_movement_ids': [],
+                'part_id': movement.part_id,
+                'part_name': movement.part.name,
+                'quantity': Decimal('0'),
+                'unit_price': line.unit_price,
+                'line_total': Decimal('0'),
+            }
+            rows.append(row)
+            if key:
+                by_key[key] = row
+        row['sale_type_movement_ids'].append(line.sale_type_movement_id)
+        row['quantity'] += line.quantity
+        row['line_total'] += line.line_total
+    for row in rows:
+        row['quantity'] = str(row['quantity'])
+        row['unit_price'] = str(row['unit_price'])
+        row['line_total'] = str(row['line_total'])
+    return rows
 
 
 class CustomerReceivablesView(APIView):
@@ -741,7 +969,7 @@ class SalesSummaryReportView(APIView):
         by_type = {
             row['sale_type']: row
             for row in movements.values('sale_type').annotate(
-                count=Count('id'), qty=Sum('quantity'), value=Sum('total_value')
+                count=DISTINCT_SALES, qty=Sum('quantity'), value=Sum('total_value')
             )
         }
 
@@ -897,7 +1125,7 @@ class GiftSummaryReportView(APIView):
         if date_to:
             movements = movements.filter(effective_date__lte=date_to)
 
-        totals = movements.aggregate(count=Count('id'), qty=Sum('quantity'), value=Sum('total_value'))
+        totals = movements.aggregate(count=DISTINCT_SALES, qty=Sum('quantity'), value=Sum('total_value'))
 
         by_part_rows = movements.values('part_id', 'part__name').annotate(
             qty=Sum('quantity'), value=Sum('total_value')
@@ -1031,6 +1259,7 @@ class MovementListView(APIView):
                 'notes': movement.notes,
                 'invoice_id': invoice_id,
                 'invoice_reference': invoice_reference,
+                'sale_group': str(movement.sale_group) if movement.sale_group else None,
             })
 
         return Response({'count': count, 'results': results})

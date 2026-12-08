@@ -28,7 +28,17 @@ class StationerySalesPlugin(ScheduleMixin, SettingsMixin, AppMixin, UrlsMixin, I
                 "Must include the '{ref}' placeholder."
             ),
             'default': 'INV-{ref:04d}',
-        }
+        },
+        'DEFAULT_SALE_LOCATION': {
+            'name': 'Default sale location',
+            'description': (
+                'Sales take stock from this location (and its shelves) first, then from '
+                'the other locations. Leave blank to take from the biggest stock first.'
+            ),
+            'model': 'stock.stocklocation',
+            'default': '',
+            'required': False,
+        },
     }
 
     SCHEDULED_TASKS = {
@@ -61,6 +71,12 @@ class StationerySalesPlugin(ScheduleMixin, SettingsMixin, AppMixin, UrlsMixin, I
             from stationery_sales.api import RecordSaleView
 
             return RecordSaleView.as_view()(request, *args, **kwargs)
+
+        @csrf_exempt
+        def sale_product_list_view(request, *args, **kwargs):
+            from stationery_sales.api import SaleProductListView
+
+            return SaleProductListView.as_view()(request, *args, **kwargs)
 
         @csrf_exempt
         def purchase_list_view(request, *args, **kwargs):
@@ -149,6 +165,7 @@ class StationerySalesPlugin(ScheduleMixin, SettingsMixin, AppMixin, UrlsMixin, I
         return [
             path('record-sale/', record_sale_view, name='record-sale'),
             path('record-b2b-sale/', record_b2b_sale_view, name='record-b2b-sale'),
+            path('sale-products/', sale_product_list_view, name='sale-product-list'),
             path('transfers/', transfer_stock_view, name='transfer-stock'),
             path('purchases/', purchase_list_view, name='purchase-list'),
             path('purchases/<int:pk>/', purchase_detail_view, name='purchase-detail'),

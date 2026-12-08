@@ -63,6 +63,11 @@ class SaleTypeMovement(models.Model):
     # The day the sale really happened, only set for backdated sales (entered
     # by a superuser). NULL means "the day it was recorded" (created_at).
     sale_date = models.DateField(null=True, blank=True)
+    # One cashier sale can take stock from several stock items (shelf, then
+    # Warehouse), which makes one movement row per item. They share a
+    # sale_group so reports can count the sale once. NULL (every older row) =
+    # the row is its own sale.
+    sale_group = models.UUIDField(null=True, blank=True, db_index=True)
 
     objects = SaleTypeMovementQuerySet.as_manager()
 
